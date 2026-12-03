@@ -410,32 +410,27 @@ def _azure_summary(meta: dict | None) -> str:
     if not isinstance(az, dict) or not az:
         return ""
     if not az.get("enabled"):
-        return (
-            '<p class="note">Azure gate: <strong>disabled</strong> '
-            "(explicitly recorded — local door only, no cloud call was made).</p>"
-        )
+        return f'<p class="note">{t("html.azure_disabled")}</p>'
     items: list[str] = []
     cs = az.get("content_safety") or {}
     if isinstance(cs, dict) and cs.get("enabled"):
-        items.append(
-            "Content Safety: scanned "
-            f"{cs.get('documents_scanned', 0)}/{cs.get('documents_total', 0)} files "
-            f"in {cs.get('batches', 0)} batch(es); "
-            f"attack_detected={cs.get('attack_detected')}; "
-            f"degraded={cs.get('degraded')}; blocked={cs.get('blocked_documents', 0)}"
-        )
+        items.append(t(
+            "html.azure_cs",
+            a=cs.get("documents_scanned", 0), b=cs.get("documents_total", 0),
+            c=cs.get("batches", 0), d=cs.get("attack_detected"),
+            e=cs.get("degraded"), f=cs.get("blocked_documents", 0),
+        ))
     lang = az.get("language") or {}
     if isinstance(lang, dict) and lang.get("enabled"):
         cats = lang.get("entities_by_category") or {}
-        cat_text = ", ".join(f"{k}={v}" for k, v in sorted(cats.items())) or "none"
-        items.append(
-            "Language PII: redacted "
-            f"{lang.get('documents_redacted', 0)}/{lang.get('documents_sampled', 0)} files; "
-            f"withheld={lang.get('documents_withheld', 0)}; "
-            f"entities by category: {cat_text}; degraded={lang.get('degraded')}"
-        )
+        cat_text = ", ".join(f"{k}={v}" for k, v in sorted(cats.items())) or t("html.azure_none")
+        items.append(t(
+            "html.azure_pii",
+            a=lang.get("documents_redacted", 0), b=lang.get("documents_sampled", 0),
+            c=lang.get("documents_withheld", 0), d=cat_text, e=lang.get("degraded"),
+        ))
     if not items:
-        return '<p class="note">Azure gate: enabled, no service produced a record.</p>'
+        return f'<p class="note">{t("html.azure_enabled_empty")}</p>'
     return "<ul class=\"tight\">" + "".join(f"<li>{_esc(i)}</li>" for i in items) + "</ul>"
 
 
@@ -457,64 +452,54 @@ def build_html(
     hyps = hyps or []
     verifications = m.get("verifications") or []
     cards = [
-        (len(findings), "findings"),
-        (len(m.get("agent0_findings") or []), "PITAX rule hits"),
-        (len(hyps), "hypotheses"),
-        (len(verifications), "verdicts"),
-        (m.get("verify_degraded", 0), "degraded verdicts"),
+        (len(findings), t("html.card_findings")),
+        (len(m.get("agent0_findings") or []), t("html.card_pitax_hits")),
+        (len(hyps), t("html.card_hypotheses")),
+        (len(verifications), t("html.card_verdicts")),
+        (m.get("verify_degraded", 0), t("html.card_degraded_verdicts")),
     ]
     parts = [
         f"<!doctype html><html lang=\"{'en' if is_en() else 'zh-CN'}\"><head><meta charset=\"utf-8\">",
         "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
         "<meta name=\"generator\" content=\"codeark\">",
-        "<title>CodeRisk Arcanum — Scan Report</title>",
+        f"<title>{t('html.title')}</title>",
         f"<style>{_HTML_CSS}</style></head><body><main>",
-        "<h1>CodeRisk Arcanum — Scan Report</h1>",
-        "<p class=\"sub\">Deterministic rules + AI judge. Generated locally; "
-        "nothing was sent to any external channel.</p>",
+        f"<h1>{t('html.title')}</h1>",
+        f"<p class=\"sub\">{t('html.subtitle')}</p>",
         "<div class=\"cards\">",
     ]
     for value, label in cards:
         parts.append(f'<div class="card"><b>{_esc(value)}</b><span>{_esc(label)}</span></div>')
     parts.append("</div>")
     # T26-fix：findings 与 PITAX rule hits 口径不同，并列须解释（否则出现无说明的 4 vs 0）
-    parts.append(
-        '<p class="note">findings = final deduplicated rows; '
-        'PITAX rule hits = deterministic rule-engine rows merged into findings '
-        '(0 = no deterministic rule matched; non-rule checks can still produce findings).</p>')
+    parts.append(f'<p class="note">{t("html.note_counts")}</p>')
 
     if conclusion:
-        parts += ["<h2>Conclusion</h2>", f"<p>{_esc(conclusion)}</p>"]
+        parts += [f"<h2>{t('html.conclusion_h')}</h2>", f"<p>{_esc(conclusion)}</p>"]
 
     audit: list[str] = []
     if qs:
-        audit.append(
-            f"Prompt quarantine: {qs.get('files_changed', 0)}/{qs.get('files_total', 0)} files "
-            f"sanitized, {qs.get('patterns_neutralized', 0)} injection trigger phrases "
-            f"neutralized, {qs.get('chars_removed', 0)} invisible characters stripped."
-        )
+        audit.append(t(
+            "html.audit_quarantine",
+            a=qs.get("files_changed", 0), b=qs.get("files_total", 0),
+            c=qs.get("patterns_neutralized", 0), d=qs.get("chars_removed", 0),
+        ))
     if m.get("deepen_failures"):
-        audit.append(
-            f"Deepen: {m['deepen_failures']} attack chain(s) could not be derived "
-            "automatically; placeholders are disclosed for manual review."
-        )
+        audit.append(t("html.audit_deepen", a=m["deepen_failures"]))
     if m.get("severity_floor_upgraded"):
-        audit.append(
-            f"Severity floor: {m['severity_floor_upgraded']} finding(s) were raised back to "
-            "the deterministic rule level."
-        )
+        audit.append(t("html.audit_severity_floor", a=m["severity_floor_upgraded"]))
     for node, err in (m.get("node_errors") or {}).items():
-        audit.append(f"Node degradation [{node}]: {err}")
+        audit.append(t("html.audit_node_degradation", a=node, b=err))
     if audit:
-        parts += ["<h2>Audit trail</h2>", "<ul class=\"tight\">"]
+        parts += [f"<h2>{t('html.audit_h')}</h2>", "<ul class=\"tight\">"]
         parts += [f"<li>{_esc(item)}</li>" for item in audit]
         parts.append("</ul>")
     azure_html = _azure_summary(m)
     if azure_html:
-        parts += ["<h2>Azure gate</h2>", azure_html]
+        parts += [f"<h2>{t('html.azure_h')}</h2>", azure_html]
 
     if not findings:
-        parts.append("<p>No known vulnerabilities were found by the configured checks.</p>")
+        parts.append(f"<p>{t('html.clean')}</p>")
     else:
         ordered = sorted(
             findings,
@@ -522,15 +507,15 @@ def build_html(
                 str(_f(f, "severity") or _f(f, "confidence") or "medium").lower(), 9
             ),
         )
-        parts.append(f"<h2>Findings ({len(ordered)})</h2>")
+        parts.append(f"<h2>{t('html.findings_h', a=len(ordered))}</h2>")
         for f in ordered:
             sev = _severity_class(_f(f, "severity") or _f(f, "confidence") or "medium")
-            title = _f(f, "title") or _f(f, "description") or _f(f, "rule") or "(untitled)"
+            title = _f(f, "title") or _f(f, "description") or _f(f, "rule") or t("html.untitled")
             location = _f(f, "file_path") or _f(f, "file") or ""
             line = _f(f, "line") or _f(f, "line_start") or ""
             rule = _f(f, "rule") or _f(f, "vuln_type") or ""
             meta_line = " · ".join(
-                _esc(str(x)) for x in (location, f"line {line}" if line else "", rule) if x
+                _esc(str(x)) for x in (location, t("html.line", a=line) if line else "", rule) if x
             )
             parts.append('<article class="finding">')
             parts.append(f'<h3><span class="chip sev-{sev}">{sev.upper()}</span>{_esc(title)}</h3>')
@@ -539,49 +524,46 @@ def build_html(
             parts.append("<dl>")
             snippet = _f(f, "code_snippet")
             if snippet:
-                parts.append(f'<dt>Code</dt><dd><pre class="code">{_esc(snippet)}</pre></dd>')
-            for label, key in (
-                ("Evidence", "evidence"),
-                ("Attack path", "attack_path"),
-                ("Verdict", "verdict"),
-                ("Confidence", "confidence"),
-                ("Remediation", "fix"),
+                parts.append(f'<dt>{t("html.f_code")}</dt><dd><pre class="code">{_esc(snippet)}</pre></dd>')
+            for label_key, key in (
+                ("html.f_evidence", "evidence"),
+                ("html.f_attack_path", "attack_path"),
+                ("html.f_verdict", "verdict"),
+                ("html.f_confidence", "confidence"),
+                ("html.f_remediation", "fix"),
             ):
                 value = _f(f, key)
                 if not value and key == "fix":
                     value = _f(f, "remediation")
                 if value:
-                    parts.append(f"<dt>{label}</dt><dd>{_esc(value)}</dd>")
+                    parts.append(f"<dt>{t(label_key)}</dt><dd>{_esc(value)}</dd>")
             parts.append("</dl></article>")
 
     if attack_chains:
-        parts.append(f"<h2>Attack chains ({len(attack_chains)})</h2>")
+        parts.append(f"<h2>{t('html.chains_h', a=len(attack_chains))}</h2>")
         for i, chain in enumerate(attack_chains, start=1):
             ctitle = str(_f(chain, "title") or "").strip()
             parts.append(
-                f"<h3>{i}. {_esc(ctitle) if ctitle else 'Attack chain'}</h3><ul class=\"tight\">"
+                f"<h3>{i}. {_esc(ctitle) if ctitle else t('html.chain_fallback')}</h3><ul class=\"tight\">"
             )
-            for label, key in (
-                ("Preconditions", "preconditions"),
-                ("Lateral moves", "lateral_moves"),
+            for label_key, key in (
+                ("html.chain_pre", "preconditions"),
+                ("html.chain_lat", "lateral_moves"),
             ):
                 values = _f(chain, key, []) or []
                 if isinstance(values, (list, tuple)) and values:
                     parts.append(
-                        f"<li><strong>{label}:</strong> "
+                        f"<li><strong>{t(label_key)}:</strong> "
                         + _esc("; ".join(str(v) for v in values))
                         + "</li>"
                     )
-            for label, key in (("Impact", "impact"), ("Remediation", "remediation")):
+            for label_key, key in (("html.chain_impact", "impact"), ("html.chain_fix", "remediation")):
                 value = _f(chain, key)
                 if value:
-                    parts.append(f"<li><strong>{label}:</strong> {_esc(value)}</li>")
+                    parts.append(f"<li><strong>{t(label_key)}:</strong> {_esc(value)}</li>")
             parts.append("</ul>")
 
-    parts.append(
-        "<footer>Generated locally by CodeRisk Arcanum. Unknown values are reported as "
-        "unknown, never as clean. Publication of this report requires human authorization.</footer>"
-    )
+    parts.append(f"<footer>{t('html.footer')}</footer>")
     parts.append("</main></body></html>")
     return "\n".join(parts)
 

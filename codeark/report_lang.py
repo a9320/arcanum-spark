@@ -182,6 +182,87 @@ _STRINGS: dict[str, tuple[str, str]] = {
         "- UNCERTAIN: no forced verdict without evidence; CONFIRMED requires tool output (E1) "
         "or verbatim repo text with line numbers (E2).",
     ),
+    # ── HTML 模板（report_agent.build_html / _azure_summary，T39 2026-12-02）──
+    # 英文侧=基线 f966d8b 硬编码原样搬运（en 逐字节金标见 tests/golden/）；
+    # 中文侧术语与 Markdown 一致；severity 枚举、attack_detected 等机器键保留英文。
+    "html.title": ("CodeRisk Arcanum — 漏洞扫描报告", "CodeRisk Arcanum — Scan Report"),
+    "html.subtitle": (
+        "确定性规则 + AI 裁决。本地生成；未向任何外部渠道发送。",
+        "Deterministic rules + AI judge. Generated locally; nothing was sent to any external channel.",
+    ),
+    "html.card_findings": ("发现", "findings"),
+    "html.card_pitax_hits": ("PITAX 规则命中", "PITAX rule hits"),
+    "html.card_hypotheses": ("假设", "hypotheses"),
+    "html.card_verdicts": ("裁决", "verdicts"),
+    "html.card_degraded_verdicts": ("降级裁决", "degraded verdicts"),
+    "html.note_counts": (
+        "发现 = 去重后的定稿行；PITAX 规则命中 = 并入发现的确定性规则引擎行"
+        "（0 = 无确定性规则命中；非规则检查仍可产生发现）。",
+        "findings = final deduplicated rows; PITAX rule hits = deterministic rule-engine rows "
+        "merged into findings (0 = no deterministic rule matched; non-rule checks can still "
+        "produce findings).",
+    ),
+    "html.conclusion_h": ("整体结论", "Conclusion"),
+    "html.audit_h": ("审计轨迹", "Audit trail"),
+    "html.azure_h": ("Azure 门禁", "Azure gate"),
+    "html.findings_h": ("发现（{a}）", "Findings ({a})"),
+    "html.chains_h": ("攻击链推演（{a}）", "Attack chains ({a})"),
+    "html.audit_quarantine": (
+        "Prompt 隔离层: {a}/{b} 个文件已消毒，中和注入触发词 {c} 处，剥离不可见字符 {d} 个。",
+        "Prompt quarantine: {a}/{b} files sanitized, {c} injection trigger phrases "
+        "neutralized, {d} invisible characters stripped.",
+    ),
+    "html.audit_deepen": (
+        "深挖: {a} 条攻击链无法自动推演，已披露占位链供人工复核。",
+        "Deepen: {a} attack chain(s) could not be derived automatically; placeholders are "
+        "disclosed for manual review.",
+    ),
+    "html.audit_severity_floor": (
+        "严重级打底: {a} 条发现已回升至确定性规则级别。",
+        "Severity floor: {a} finding(s) were raised back to the deterministic rule level.",
+    ),
+    "html.audit_node_degradation": ("节点降级 [{a}]: {b}", "Node degradation [{a}]: {b}"),
+    "html.clean": (
+        "配置的检查未发现已知漏洞。",
+        "No known vulnerabilities were found by the configured checks.",
+    ),
+    "html.f_code": ("代码", "Code"),
+    "html.f_evidence": ("证据", "Evidence"),
+    "html.f_attack_path": ("攻击路径", "Attack path"),
+    "html.f_verdict": ("裁决", "Verdict"),
+    "html.f_confidence": ("置信度", "Confidence"),
+    "html.f_remediation": ("修复", "Remediation"),
+    "html.line": ("第 {a} 行", "line {a}"),
+    "html.untitled": ("（未命名）", "(untitled)"),
+    "html.chain_fallback": ("攻击链", "Attack chain"),
+    "html.chain_pre": ("前置条件", "Preconditions"),
+    "html.chain_lat": ("横向移动/影响面", "Lateral moves"),
+    "html.chain_impact": ("最终影响", "Impact"),
+    "html.chain_fix": ("修复建议", "Remediation"),
+    "html.footer": (
+        "由 CodeRisk Arcanum 本地生成。未知值如实报告为未知，绝不报告为干净。发布本报告需人工授权。",
+        "Generated locally by CodeRisk Arcanum. Unknown values are reported as unknown, never "
+        "as clean. Publication of this report requires human authorization.",
+    ),
+    "html.azure_disabled": (
+        "Azure 门禁: <strong>已禁用</strong>（显式记录——仅本地门禁，未发起任何云端调用）。",
+        "Azure gate: <strong>disabled</strong> (explicitly recorded — local door only, no "
+        "cloud call was made).",
+    ),
+    "html.azure_enabled_empty": (
+        "Azure 门禁: 已启用，无服务产生记录。",
+        "Azure gate: enabled, no service produced a record.",
+    ),
+    "html.azure_cs": (
+        "Content Safety: 已扫描 {a}/{b} 个文件，分 {c} 批；attack_detected={d}；degraded={e}；blocked={f}",
+        "Content Safety: scanned {a}/{b} files in {c} batch(es); attack_detected={d}; "
+        "degraded={e}; blocked={f}",
+    ),
+    "html.azure_pii": (
+        "Language PII: 已脱敏 {a}/{b} 个文件；withheld={c}；实体分类: {d}；degraded={e}",
+        "Language PII: redacted {a}/{b} files; withheld={c}; entities by category: {d}; degraded={e}",
+    ),
+    "html.azure_none": ("无", "none"),
 }
 
 

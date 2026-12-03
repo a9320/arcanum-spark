@@ -7,3 +7,5 @@ data/** -text
 eval/pitax_bench/*.jsonl -text
 # eval 下 JSON 夹具同样按字节钉定（expected.json 等；T25 Qoder 发现原口径只覆盖 jsonl）
 eval/**/*.json -text
+# T39 en 金标 HTML 逐字节比对（tests/test_report_html_golden.py 按 bytes 读），禁止行尾转换：
+tests/golden/*.html -text
