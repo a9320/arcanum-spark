@@ -36,7 +36,12 @@ step "2/5 Deterministic test suite (no LLM)"
 # A-F2 校正：此前"并不需要 Redis/rich"的注释与事实不符）。
 "$PY" -m pytest -c codeark/pyproject.toml codeark/tests tests -q \
   --ignore=tests/test_engine_integration.py >/tmp/verify_pytest.log 2>&1
-check $? "All deterministic tests green (log: /tmp/verify_pytest.log)"
+pytest_rc=$?
+# CI 可观测性（T46）：失败时回显日志尾部——/tmp 随 runner 销毁，
+# 不回显则失败清单不可见（2026-12-05 PR #1 实证：job 日志只有 4/5 计数）。
+# 仅增加失败时输出，验证命令与通过判据不变。
+if [ "$pytest_rc" -ne 0 ]; then tail -80 /tmp/verify_pytest.log; fi
+check $pytest_rc "All deterministic tests green (log: /tmp/verify_pytest.log)"
 
 step "3/5 Vulnerable-repo deterministic scan (dry-run, 12 expected hits)"
 "$PY" -m codeark.cli demo/vuln-demo-repo --dry --formats json --out reports/verify >/tmp/verify_scan.log 2>&1
