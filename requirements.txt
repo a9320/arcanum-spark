@@ -24,10 +24,12 @@ numpy>=1.26,<2
 # 与上面 numpy<2 组合下 scipy 导入崩在 np.long（transformers ModernBert 懒加载被
 # 连带打死=laya gate fallback）。1.13.1 = 最后兼容 numpy 1.26 的版本线。
 scipy>=1.11,<1.14
-# huggingface-hub 上界：2026-11-08 W7900 实锤（scipy 姊妹篇）——镜像自带 hub 2.4.0，
-# transformers 5.14.x 要求 <1.0，越界即 ModernBert/laya 全灭。transformers 由管线
-# 依赖传递安装（laya 重排），此钉保住其依赖面（DSW 5.14.1/5.15.1 实测工作带）。
-huggingface-hub>=0.34,<1.0
+# huggingface-hub 区间：跟随 transformers 5.x 现行 PyPI 元数据——5.14.0/5.14.1/5.15.0/
+# 5.15.1 均要求 huggingface-hub>=1.5.0,<2.0（requires_dist 双源实证）。旧钉 >=0.34,<1.0
+# 与之互斥，致 CI Install dependencies 自 2026-11-21 起 ResolutionImpossible 连续失败
+# （run 47473716038 日志 + 干净环境复现）。原注释"5.14.x 要求 <1.0"与现行元数据相反；
+# DSW 镜像面（自带 hub 2.4.0）是否需另线由主会话裁决，本钉仅保干净环境可解析。
+huggingface-hub>=1.5,<2.0
 transformers>=5.14,<5.16
 
 # ── 测试 ──
