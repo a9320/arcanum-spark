@@ -31,7 +31,7 @@ from codeark.pitax.rules import PITAX_VERSION  # noqa: E402
 
 DEFAULT_OUT = ROOT.parent / "slim-build"
 PKG = "codeark_pitax"
-VERSION = "0.2.4"
+VERSION = "0.2.5"
 
 # 复制映射：源 → 生成文件名；rewrites 逐条替换导入
 COPY_PLAN: list[tuple[Path, str, list[tuple[str, str]]]] = [
@@ -246,7 +246,7 @@ GitHub code scanning. Nothing is uploaded and no model is called.
 
 ```yaml
 # .github/workflows/pitax.yml
-- run: pip install "codeark-pitax>=0.2.3"
+- run: pip install "codeark-pitax>=0.2.5"
 - run: codeark-pitax . --fail-on high --formats sarif,json
 - uses: github/codeql-action/upload-sarif@v3
   if: always()
@@ -264,6 +264,20 @@ The PITAX rule set is derived from the Prompt Injection Taxonomy v1.6.1 by
 Jason Haddix / Arcanum (CC BY 4.0).
 
 License: MIT (same as arcanum-spark).
+"""
+
+# 0.2.4 实物（PyPI wheel+sdist）取证：无 CHANGELOG 文件、README 无 changelog 段（T42 §3.1 B 分支）
+CHANGELOG_MD = """# Changelog
+
+0.2.4 and earlier shipped no changelog file; see release commits/PyPI description.
+
+## 0.2.5 — 2026-12-05
+
+- Localize deterministic docs-scan/report HTML copy via `report_lang.t()` (T39):
+  Chinese by default; English output under `ARCA_REPORT_LANG=en` is byte-stable;
+  Markdown/JSON outputs unchanged.
+- Version bump 0.2.4 → 0.2.5.
+- README CI example lower bound raised to `codeark-pitax>=0.2.5`.
 """
 
 
@@ -308,6 +322,9 @@ def main(argv: list[str] | None = None) -> int:
     _write(pkg_dir / "__main__.py", "from .cli import main\n\nimport sys\n\nsys.exit(main())\n")
     _write(out / "codeark-pitax" / "pyproject.toml", PYPROJECT_TOML.replace("{VERSION}", VERSION))
     _write(out / "codeark-pitax" / "README.md", README_MD)
+    _write(out / "codeark-pitax" / "CHANGELOG.md", CHANGELOG_MD)
+    # setuptools sdist 默认不携带 CHANGELOG.md——MANIFEST.in 显式包含（构建可复现，不手工塞 dist）
+    _write(out / "codeark-pitax" / "MANIFEST.in", "include CHANGELOG.md\n")
 
     print(f"generated: {out / 'codeark-pitax'}")
     if args.no_wheel:
