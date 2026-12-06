@@ -52,10 +52,12 @@ pip install -r requirements-verify.txt
 python -m codeark.cli scan demo/vuln-demo-repo --dry --formats json,html --out reports/quickstart
 # default: Chinese; set ARCA_REPORT_LANG=en for English
 ARCA_REPORT_LANG=en python -m codeark.cli scan demo/vuln-demo-repo --dry --formats json,html --out reports/quickstart-en
-# → reports/quickstart/report.{json,html} — 12 expected PITAX hits, no model calls
-#   12 = agent-0 raw hits; the final report lists the 7 confirmed findings
+# → reports/quickstart/report.{json,html} — 12 expected PITAX raw rule matches, no model calls
+#   12 = raw rule matches before grouping; the report lists 7 entries grouped by file and rule
 #   (confirmation is a separate stage — summary.json records both counts)
-#   scope note: the demo repo is a single planted fixture (n=1); the 12-hit figure is
+#   (grouping still keeps one entry per file-rule pair — the highest severity wins — but every
+#   original hit location is preserved in evidence_locations; the console also prints raw_matches/grouped_findings)
+#   scope note: the demo repo is a single planted fixture (n=1); the 12-match figure is
 #   demo-scope, not a general effectiveness claim — full numbers live in docs/EVAL-LEDGER.md.
 #   report.html is a self-contained single page (no CDN/fonts/scripts; safe to open offline)
 bash verify.sh   # 5-step deterministic regression (tests + demo scan + eval + clean-repo FP control)
@@ -90,7 +92,7 @@ then `ARCA_DEPLOYMENT=local python test_e2e.py`. CI/CD usage: [`docs/CI-CD.md`](
 ```bash
 bash verify.sh
 # → deterministic test suite; count via scripts/test_count.py (zero LLM calls)
-# → dry scan of the demo repo (12 agent-0 raw hits; final report = 7 confirmed findings)
+# → dry scan of the demo repo (12 raw rule matches; report = 7 entries grouped by file and rule)
 # → eval regression check (full expected-coverage + severity floor)
 # → clean control repo currently produces zero findings on the checked control fixture (not a population-wide FP rate)
 ```
@@ -188,7 +190,7 @@ app/                    # legacy platform (powers the live ModelScope demo)
 ├── prompt_guard.py     # system-prompt vault + output guardrail
 ├── main.py             # FastAPI entry (analyze / webhook / zip upload / direct_upload)
 engine/                 # classic vuln engines (static / taint / deps / LLM semantics) — used only by the legacy app/ pipeline
-demo/                   # demo repo generator + vuln-demo-repo (12 PITAX hits) + clean-repo (FP control)
+demo/                   # demo repo generator + vuln-demo-repo (12 raw PITAX matches) + clean-repo (FP control)
 eval/                   # private regression set (expected.json) + deterministic checker
 evidence/               # real run artifacts: reports, anti-injection log quotes, verify output
 reports/                # generated audit reports & run artifacts (JSON / SARIF / Markdown)

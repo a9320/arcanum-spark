@@ -16,3 +16,7 @@ test = ["pytest", "pytest-asyncio"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
+# T48：独立合成回归探针标记；与根目录 pytest.ini 同步注册，两处必须一致。
+markers = [
+    "synthetic_benign_contrastive: T48 合成良性对照回归探针（独立材料，非 63 例基准）",
+]

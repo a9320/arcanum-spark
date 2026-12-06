@@ -31,7 +31,7 @@ from codeark.pitax.rules import PITAX_VERSION  # noqa: E402
 
 DEFAULT_OUT = ROOT.parent / "slim-build"
 PKG = "codeark_pitax"
-VERSION = "0.2.5"
+VERSION = "0.2.6"
 
 # 复制映射：源 → 生成文件名；rewrites 逐条替换导入
 COPY_PLAN: list[tuple[Path, str, list[tuple[str, str]]]] = [
@@ -164,6 +164,9 @@ CLI_LINES = [
     "        fp.write_text(text, encoding='utf-8')",
     "        print(f'- {fp} ({fp.stat().st_size} B)')",
     '    print(f"findings: {len(dicts)}  files: {len(files)}  skipped: {skipped}")',
+    # T47：汇总行逐字节保留（语义仍是归并前原始命中数，验收方正则兼容），紧接新增
+    # raw/grouped 行——两个数由 render_report 原地写入 meta，与 report.json 一致。
+    '    print(f"raw_matches: {meta[\'raw_matches\']}  grouped_findings: {meta[\'grouped_findings\']}")',
     '    print("local only: nothing was uploaded, no model was called")',
     "    if args.fail_on_findings or args.fail_on:",
     '        levels = {"low": 1, "medium": 2, "high": 3, "critical": 4}',
@@ -246,7 +249,7 @@ GitHub code scanning. Nothing is uploaded and no model is called.
 
 ```yaml
 # .github/workflows/pitax.yml
-- run: pip install "codeark-pitax>=0.2.5"
+- run: pip install "codeark-pitax>=0.2.6"
 - run: codeark-pitax . --fail-on high --formats sarif,json
 - uses: github/codeql-action/upload-sarif@v3
   if: always()
@@ -270,6 +273,19 @@ License: MIT (same as arcanum-spark).
 CHANGELOG_MD = """# Changelog
 
 0.2.4 and earlier shipped no changelog file; see release commits/PyPI description.
+
+## 0.2.6 — 2026-12-06
+
+- Grouped findings now keep every original hit location in `evidence_locations`
+  (line, evidence snippet, original severity; plus `occurrence_lines` when present):
+  no evidence is dropped during grouping — entry count, order and the
+  highest-severity-wins rule are unchanged, and findings with a single location
+  render byte-identical output to 0.2.5.
+- The console prints a new `raw_matches: N  grouped_findings: M` line right after
+  the existing `findings:` summary line (preserved byte-for-byte); both counts are
+  also recorded in `report.json` as `meta.raw_matches` / `meta.grouped_findings`.
+- Version bump 0.2.5 → 0.2.6.
+- README CI example lower bound raised to `codeark-pitax>=0.2.6`.
 
 ## 0.2.5 — 2026-12-05
 

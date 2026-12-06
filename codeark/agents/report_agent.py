@@ -117,14 +117,55 @@ def apply_severity_floor(final_report: object, agent0_findings: list[dict] | Non
     return upgraded
 
 
+def _evidence_location(f: Any) -> dict:
+    """T47：从一条原始命中提取证据位置（行号 / 证据片段 / 原始严重度）。
+
+    证据片段口径（任务书 §2.2）：``code_snippet`` 优先，缺省时取
+    ``pitax.evidence`` / ``evidence``；严重度沿用 ``_sev_word`` 口径；
+    ``pitax.occurrence_lines`` 有则透传（不改检测器现有上限 20）。
+    """
+    pitax = _f(f, "pitax")
+    if not isinstance(pitax, dict):
+        pitax = {}
+    loc = {
+        "line": _f(f, "line") or _f(f, "line_start") or None,
+        "evidence": (
+            _f(f, "code_snippet") or pitax.get("evidence") or _f(f, "evidence") or ""
+        ),
+        "severity": _sev_word(f),
+    }
+    occ = pitax.get("occurrence_lines")
+    if occ:
+        loc["occurrence_lines"] = list(occ)
+    return loc
+
+
 def dedup_findings(findings: list[dict]) -> list[dict]:
-    """确定性去重：同 (file_path, vuln_type/rule) 合并为一条，保留最高 severity。"""
+    """确定性去重：同 (file_path, vuln_type/rule) 合并为一条，保留最高 severity。
+
+    T47（2026-12-06，用户裁决"立项，同源只加字段"）：每条归并结果新增
+    ``evidence_locations``（list），按**原始输入顺序**收录该组每一条原始命中的
+    证据位置——归并键、条目数、顺序、"保留最高 severity" 与返回字典来源均不变；
+    顶层 ``line`` / ``code_snippet`` 仍是最高 severity 那一条。未被并的单条命中
+    同样带一个元素，保证三种输出的证据位置数恒等于原始命中数。
+    （条目为 dict 形态——merge_agent0_baseline 已归一；重复调用幂等：同名键覆盖写。）
+    """
     best: dict[tuple, dict] = {}
+    locations: dict[tuple, list[dict]] = {}
     for f in findings:
         key = (
             _f(f, "file_path") or _f(f, "file"),
             _f(f, "vuln_type") or _f(f, "rule") or _f(f, "type"),
         )
+        # 两级归并不丢证据：merge_agent0_baseline 先 dedup(final) 再把 normalized
+        # 与 rule_rows 二次归并——已带 evidence_locations 的条目展开沿用其全部
+        # 证据位置，而不是压成单条（否则第一级被并掉的命中在第二级丢失，
+        # 证据位置数 ≠ raw_matches）。
+        existing = _f(f, "evidence_locations")
+        if isinstance(existing, list) and existing:
+            locations.setdefault(key, []).extend(existing)
+        else:
+            locations.setdefault(key, []).append(_evidence_location(f))
         old = best.get(key)
         if old is None:
             best[key] = f
@@ -133,7 +174,17 @@ def dedup_findings(findings: list[dict]) -> list[dict]:
         old_rank = _SEV_ORDER.get(_sev_word(old).lower(), 9)
         if new_rank < old_rank:
             best[key] = f
-    return list(best.values())
+    out: list[dict] = []
+    for key, f in best.items():
+        if isinstance(f, dict):
+            # 浅副本再加键：主应用 dry-run 兜底报告的 findings 与 meta.agent0_findings
+            # 共享同一批原始 dict——原地加键会污染 agent0 基线（T47 A6 硬约束：
+            # meta.agent0_findings 不变）。副本保留全部现有键值，归并结果内容不变。
+            f = dict(f)
+            f["evidence_locations"] = locations[key]
+        out.append(f)
+    return out
+
 
 
 def _conf_as_sev(value: object) -> str:
@@ -340,6 +391,20 @@ def build_markdown(
                 lines.append(f"- {t('md.attack_path')}: {_f(f, 'attack_path')}")
             if _f(f, "fix") or _f(f, "remediation"):
                 lines.append(f"- {t('md.fix')}: {_f(f, 'fix') or _f(f, 'remediation')}")
+            # T47：仅多证据 finding 新增"证据位置"区块；恰好一个元素时不新增任何
+            # 行——单证据输出与修改前逐字节一致（传智杯 E4 证据链 / T39 金标硬约束）。
+            locs = _f(f, "evidence_locations") or []
+            if isinstance(locs, list) and len(locs) > 1:
+                lines.append(t("md.evidence_locations_h", a=len(locs)))
+                for loc in locs:
+                    if not isinstance(loc, dict):
+                        continue
+                    lines.append(t(
+                        "md.evidence_location_item",
+                        a=loc.get("line") or "?",
+                        b=loc.get("severity") or "?",
+                        c=loc.get("evidence") or "",
+                    ))
             lines.append("")
 
     if attack_chains:
@@ -537,7 +602,27 @@ def build_html(
                     value = _f(f, "remediation")
                 if value:
                     parts.append(f"<dt>{t(label_key)}</dt><dd>{_esc(value)}</dd>")
-            parts.append("</dl></article>")
+            # T47：仅多证据 finding 新增"证据位置"区块（不新增 CSS——金标含样式表
+            # 全文）；单证据分支保留原 "</dl></article>" 单 append，逐字节不变。
+            locs = _f(f, "evidence_locations") or []
+            if isinstance(locs, list) and len(locs) > 1:
+                parts.append("</dl>")
+                parts.append(
+                    f'<p class="meta-line"><strong>{t("html.evidence_locations_h", a=len(locs))}</strong></p>'
+                )
+                parts.append('<ul class="tight">')
+                for loc in locs:
+                    if not isinstance(loc, dict):
+                        continue
+                    label = t("html.evidence_location_item",
+                              a=loc.get("line") or "?", b=loc.get("severity") or "?")
+                    parts.append(
+                        f"<li>{_esc(label)} <code>{_esc(loc.get('evidence') or '')}</code></li>"
+                    )
+                parts.append("</ul>")
+                parts.append("</article>")
+            else:
+                parts.append("</dl></article>")
 
     if attack_chains:
         parts.append(f"<h2>{t('html.chains_h', a=len(attack_chains))}</h2>")
@@ -601,9 +686,15 @@ def render_report(
         findings = getattr(final, "findings", None) or getattr(final, "results", None) or []
         conclusion = str(getattr(final, "conclusion", "") or "")
     # 兼容 dict 形式条目 + 确定性去重 + Agent0 基线合并（与 risk_score 定稿层同源）
-    findings = merge_agent0_baseline(
-        findings, (meta or {}).get("agent0_findings")
-    )
+    # T47：raw/grouped 双计数——raw_matches=去重前进入归并的条目总数（slim 即
+    # len(dicts)），grouped_findings=归并后条目数。meta 为调用方字典时保持原地
+    # 使用、只多两个键（slim CLI 控制台第二行据此打印）；meta=None 时新建字典。
+    agent0 = (meta or {}).get("agent0_findings")
+    raw_matches = len(findings) + sum(1 for a in agent0 or [] if isinstance(a, dict))
+    findings = merge_agent0_baseline(findings, agent0)
+    meta_out = meta if meta is not None else {}
+    meta_out["raw_matches"] = raw_matches
+    meta_out["grouped_findings"] = len(findings)
     chains = [
         c.model_dump() if hasattr(c, "model_dump") else c
         for c in (attack_chains or [])
@@ -616,14 +707,14 @@ def render_report(
                 "findings": findings,
                 "attack_chains": chains,
                 "conclusion": conclusion,
-                "meta": meta or {},
+                "meta": meta_out,
             },
             ensure_ascii=False, indent=2,
         )
     if "sarif" in formats:
         out["sarif"] = build_sarif(findings)
     if "markdown" in formats:
-        out["markdown"] = build_markdown(findings, chains, conclusion, meta)
+        out["markdown"] = build_markdown(findings, chains, conclusion, meta_out)
     if "html" in formats:
-        out["html"] = build_html(findings, chains, conclusion, meta)
+        out["html"] = build_html(findings, chains, conclusion, meta_out)
     return out

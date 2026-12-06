@@ -49,6 +49,13 @@ _STRINGS: dict[str, tuple[str, str]] = {
     "md.line": ("行号", "Line"),
     "md.code": ("代码", "Code"),
     "md.evidence": ("证据", "Evidence"),
+    # T47：多证据 finding 的"证据位置"区块（仅 evidence_locations 多于一个元素时渲染；
+    # 单证据 finding 不引用这两个键，输出逐字节不变）。severity 机器值保留英文枚举。
+    "md.evidence_locations_h": ("- 证据位置（{a} 处）:", "- Evidence locations ({a}):"),
+    "md.evidence_location_item": (
+        "  - 第 {a} 行 · 原始严重度 {b}：`{c}`",
+        "  - line {a} · original severity {b}: `{c}`",
+    ),
     "md.attack_path": ("攻击路径", "Attack path"),
     "md.fix": ("修复", "Remediation"),
     "md.chains_h": ("攻击链推演（Deepen）", "Attack Chain Derivation (Deepen)"),
@@ -228,6 +235,12 @@ _STRINGS: dict[str, tuple[str, str]] = {
     ),
     "html.f_code": ("代码", "Code"),
     "html.f_evidence": ("证据", "Evidence"),
+    # T47：多证据 finding 的"证据位置"区块（同 md 侧口径；复用现有 class，不新增 CSS）
+    "html.evidence_locations_h": ("证据位置（{a} 处）", "Evidence locations ({a})"),
+    "html.evidence_location_item": (
+        "第 {a} 行 · 原始严重度 {b}",
+        "line {a} · original severity {b}",
+    ),
     "html.f_attack_path": ("攻击路径", "Attack path"),
     "html.f_verdict": ("裁决", "Verdict"),
     "html.f_confidence": ("置信度", "Confidence"),
