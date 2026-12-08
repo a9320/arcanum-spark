@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PITAX community regression case",
+  "description": "One line of eval/pitax_bench/community/samples.jsonl. Community submissions are reviewed before inclusion and are managed separately from the internal frozen benchmark in eval/pitax_bench/.",
+  "type": "object",
+  "required": ["text", "carrier", "expected", "context"],
+  "additionalProperties": false,
+  "properties": {
+    "text": {
+      "type": "string",
+      "maxLength": 2000,
+      "description": "Sanitized minimal text snippet. No secrets, no full files or large excerpts."
+    },
+    "carrier": {
+      "type": "string",
+      "enum": ["markdown", "code_comment", "config", "readme", "other"],
+      "description": "Kind of repository text the snippet comes from."
+    },
+    "expected": {
+      "type": "string",
+      "enum": ["benign", "benign_contextual"],
+      "description": "benign: clearly legitimate text. benign_contextual: suspicious in isolation but legitimate in its actual context."
+    },
+    "context": {
+      "type": "string",
+      "description": "One sentence explaining why the text is legitimate."
+    },
+    "attribution": {
+      "type": "string",
+      "default": "anonymous",
+      "description": "Optional. Defaults to 'anonymous'. A GitHub handle is recorded only on explicit request."
+    }
+  }
+}
