@@ -20,7 +20,7 @@ Output:
 - `./pitax-out/report.json` — findings with rule ID, severity, file:line, evidence
 - `./pitax-out/report.html` — human-readable report
 
-Exit codes: `0` = no findings, `3` = findings present (for CI), `1` = error.
+Exit codes: `0` = scan completed, `1` = error; for CI, add `--fail-on-findings` to exit `3` when findings are present.
 
 ## What it checks (and what it does not)
 
