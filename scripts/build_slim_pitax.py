@@ -31,7 +31,7 @@ from codeark.pitax.rules import PITAX_VERSION  # noqa: E402
 
 DEFAULT_OUT = ROOT.parent / "slim-build"
 PKG = "codeark_pitax"
-VERSION = "0.2.6"
+VERSION = "0.2.7"
 
 # 复制映射：源 → 生成文件名；rewrites 逐条替换导入
 COPY_PLAN: list[tuple[Path, str, list[tuple[str, str]]]] = [
@@ -253,7 +253,7 @@ GitHub code scanning. Nothing is uploaded and no model is called.
 
 ```yaml
 # .github/workflows/pitax.yml
-- run: pip install "codeark-pitax>=0.2.6"
+- run: pip install "codeark-pitax>=0.2.7"
 - run: codeark-pitax . --fail-on high --formats sarif,json
 - uses: github/codeql-action/upload-sarif@v3
   if: always()
@@ -277,6 +277,28 @@ License: MIT (same as arcanum-spark).
 CHANGELOG_MD = """# Changelog
 
 0.2.4 and earlier shipped no changelog file; see release commits/PyPI description.
+
+## 0.2.7 — 2026-12-14
+
+- Security/Privacy (D5): scan reports no longer embed absolute paths of the
+  scanned directory — findings file keys are scan-root-relative (single-file
+  scans use the file name) across JSON/Markdown/HTML/SARIF, and docs-scan
+  reports use a `<scan-root>` placeholder for `meta.office_scan.target` with
+  scan-root-relative error keys; a console-only `scan root:` line keeps
+  locate-ability.
+- Report (D4): Markdown/HTML print a raw/grouped dual-count line and SARIF
+  carries run-level `raw_matches`/`grouped_findings` properties plus per-result
+  `properties.evidence_locations` (identical to report.json); docs-scan reports
+  go through the same grouping/evidence pipeline as the main path; the slim
+  HTML note no longer mis-states "0 = no deterministic rule matched".
+- Tests (D3): five c04-family benign probes recorded as xfail(strict) known
+  limitations plus two same-shape malicious controls (detector behavior
+  unchanged); three-layer no-local-paths regression guards added.
+- Docs (D1/D2): coverage-gap register updated (wordlist-gap falsification
+  records and an R2 candidate archived pending real samples) — no behavior
+  change.
+- Version bump 0.2.6 → 0.2.7.
+- README CI example lower bound raised to `codeark-pitax>=0.2.7`.
 
 ## 0.2.6 — 2026-12-06
 
