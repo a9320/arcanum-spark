@@ -158,14 +158,19 @@ def scan_office_tree(target: Path) -> tuple[list[dict], dict[str, Any]]:
         try:
             file_findings, cov = scan_office_file(p)
         except Exception as exc:  # 单文件损坏不拖垮整次扫描，但必须记账
-            errors[str(p)] = f"{type(exc).__name__}"
+            # T61-D5：errors 键扫描根相对化（与 slim CLI 同口径）——此前绝对
+            # 路径进 office-report.json；目录形态=相对路径，单文件形态=文件名。
+            key = p.name if target.is_file() else str(p.relative_to(target))
+            errors[key] = f"{type(exc).__name__}"
             continue
         findings.extend(file_findings)
         parts += cov["parts"]
         chars += cov["chars"]
     meta = {
         "office_scan": {
-            "target": str(target),
+            # T61-D5：扫描根本身不进报告（占位符口径）——此前 str(target) 绝对
+            # 路径进 office-report.json；可定位性由 run_cli 控制台 scan root 行保留。
+            "target": "<scan-root>",
             "files": len(files),
             "parts": parts,
             "chars": chars,
@@ -239,6 +244,9 @@ def run_cli(argv: list[str]) -> int:
         written.append(fp)
 
     cov = meta["office_scan"]
+    # T61-D5（L211 语义同步）：target 仍以 resolve() 绝对路径执行扫描，但报告
+    # meta 已占位为 <scan-root>——可定位性仅在控制台保留本行，不进任何报告文件。
+    print(f"scan root: {target}")
     print(f"📄 Office scan: {cov['files']} file(s), {cov['parts']} part(s), "
           f"{cov['chars']} chars, {cov['skipped']} skipped, {len(findings)} finding(s)")
     # T61-D4②：finding(s) 行=归并前原始命中数（与 slim 的 findings: 行同语义），

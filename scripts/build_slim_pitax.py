@@ -116,7 +116,11 @@ CLI_LINES = [
     "            if p.stat().st_size > 512 * 1024:",
     "                skipped += 1",
     "                continue",
-    "            files[str(p)] = p.read_text(encoding='utf-8', errors='replace')",
+    # T61-D5：扫描根相对化（与主应用 cli.py/sanitizer.py 同口径）——此前
+    # files key 用绝对路径，findings.file 带本机路径进四格式报告（含 CJK 目录名）。
+    # 目录形态键=相对路径；单文件形态键=文件名。target 本身不进报告。
+    "            key = p.name if target.is_file() else str(p.relative_to(target))",
+    "            files[key] = p.read_text(encoding='utf-8', errors='replace')",
     "        except OSError:",
     "            skipped += 1",
     "    return files, skipped",

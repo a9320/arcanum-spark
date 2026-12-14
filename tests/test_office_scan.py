@@ -112,8 +112,10 @@ def test_tree_scan_skips_unsupported_and_records_errors(tmp_path):
     assert cov["files"] == 2
     assert cov["skipped"] == 1
     assert "PIT-N-06" in {f["type"] for f in findings}
-    assert list(cov["errors"]) == [str(tmp_path / "broken.docx")]
-    assert cov["errors"][str(tmp_path / "broken.docx")] == "BadZipFile"
+    # T61-D5：errors 键扫描根相对化（此前=str(绝对路径)），不再泄露本机路径
+    assert list(cov["errors"]) == ["broken.docx"]
+    assert cov["errors"]["broken.docx"] == "BadZipFile"
+    assert cov["target"] == "<scan-root>"  # 扫描根占位（此前=str(绝对路径)）
     assert cov["caps"]["stopped_by"] is None
 
 
