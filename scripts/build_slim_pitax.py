@@ -62,7 +62,7 @@ COPY_PLAN: list[tuple[Path, str, list[tuple[str, str]]]] = [
         ROOT / "codeark" / "office_scan.py",
         "office_scan.py",
         [
-            ("from codeark.agents.report_agent import build_html", "from .reporting import build_html"),
+            ("from codeark.agents.report_agent import render_report", "from .reporting import render_report"),
             ("from codeark.office_text import", "from .office_text import"),
             ("from codeark.pitax.detectors import (", "from .detectors import ("),
             ("from codeark.tools.pitax_scan import scan_file", "from .scan_engine import scan_file"),

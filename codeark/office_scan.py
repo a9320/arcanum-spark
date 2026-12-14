@@ -12,14 +12,14 @@
 """
 from __future__ import annotations
 
-import json
+
 import os
 import stat
 import sys
 from pathlib import Path
 from typing import Any
 
-from codeark.agents.report_agent import build_html
+from codeark.agents.report_agent import render_report
 from codeark.office_text import SUPPORTED_OFFICE_EXTS, extract_office_text
 from codeark.pitax.detectors import (
     detect_doc_injection,
@@ -185,10 +185,15 @@ def scan_office_tree(target: Path) -> tuple[list[dict], dict[str, Any]]:
 
 
 def build_report(findings: list[dict], meta: dict[str, Any]) -> dict[str, str]:
-    payload = {"findings": findings, "attack_chains": [], "conclusion": "", "meta": meta}
-    out = {"json": json.dumps(payload, ensure_ascii=False, indent=2)}
-    out["html"] = build_html(findings, [], "", meta)
-    return out
+    """T61-D4②：与主路径同一渲染入口——归并 + evidence_locations + raw/grouped meta。
+
+    此前直接组装 payload 绕过 render_report：同批两条同 (file, rule) 命中在
+    docs-scan 报告是两行（raw），在主路径/slim 是一行（grouped，带两个
+    evidence_locations）——两个入口对外数字口径不一致。改走 render_report 后
+    json 结构与原来同构（findings/attack_chains/conclusion/meta），meta 原地
+    多 raw_matches / grouped_findings 两键，HTML 同获双口径行与证据位置区块。
+    """
+    return render_report(findings, ["json", "html"], meta=meta)
 
 
 def run_cli(argv: list[str]) -> int:
@@ -236,6 +241,9 @@ def run_cli(argv: list[str]) -> int:
     cov = meta["office_scan"]
     print(f"📄 Office scan: {cov['files']} file(s), {cov['parts']} part(s), "
           f"{cov['chars']} chars, {cov['skipped']} skipped, {len(findings)} finding(s)")
+    # T61-D4②：finding(s) 行=归并前原始命中数（与 slim 的 findings: 行同语义），
+    # 紧接补 raw/grouped 行——两个数由 render_report 原地写入 meta，与报告一致。
+    print(f"raw_matches: {meta['raw_matches']}  grouped_findings: {meta['grouped_findings']}")
     if cov.get("caps", {}).get("stopped_by"):
         print(f"⚠ Directory walk truncated by cap: {cov['caps']['stopped_by']} "
               "(scan scope incomplete; see meta.office_scan.caps)" if is_en() else

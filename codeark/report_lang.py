@@ -134,6 +134,14 @@ _STRINGS: dict[str, tuple[str, str]] = {
         "按规则严重级排序，建议优先核查：{a} 第 {b} 行（{c}）。",
         "Ranked by rule severity, review first: {a} line {b} ({c}).",
     ),
+    # T61-D4：raw/grouped 双口径行（仅 meta 携带 raw_matches 时渲染——直调
+    # build_markdown 且 meta 无此键的旧调用方输出逐字节不变）。字段名与
+    # report.json 的 meta.raw_matches / meta.grouped_findings 对齐。
+    "md.summary_raw_grouped": (
+        "原始命中 {a} 处 · 归并后 {b} 条（归并键=文件+规则；全部证据位置见各条证据区）。",
+        "Raw matches: {a} · grouped findings: {b} (grouping key = file + rule; "
+        "all evidence locations kept per entry).",
+    ),
     "md.summary_mode_dry": (
         "检测模式：Dry-run（仅运行确定性规则，尚未执行模型合议）。",
         "Mode: Dry-run (deterministic rules only; no model adjudication).",
@@ -208,6 +216,22 @@ _STRINGS: dict[str, tuple[str, str]] = {
         "findings = final deduplicated rows; PITAX rule hits = deterministic rule-engine rows "
         "merged into findings (0 = no deterministic rule matched; non-rule checks can still "
         "produce findings).",
+    ),
+    # T61-D4③：slim / docs-scan 语境（meta 无 agent0_findings 键但有 raw_matches）——
+    # 原 note 的"0 = 无确定性规则命中"在此失实（控制台 findings: N 即确定性原始命中），
+    # 改用本键；主应用（agent0_findings 键存在，含空列表）仍用原 note。
+    "html.note_counts_slim": (
+        "发现 = 去重后的定稿行；PITAX 规则命中卡 = 主应用 Agent0 基线行数"
+        "（本入口无 Agent0 基线故恒为 0，不代表无确定性规则命中——确定性原始命中见下行）。",
+        "findings = final deduplicated rows; the PITAX rule hits card counts Agent0 baseline "
+        "rows in the full app (always 0 for this entry point, which has no Agent0 baseline — "
+        "it does NOT mean no deterministic rule matched; see the raw/grouped line below).",
+    ),
+    # T61-D4①：raw/grouped 双口径行（同 md 侧条件：仅 meta 携带 raw_matches 时渲染）。
+    "html.note_raw_grouped": (
+        "原始命中 {a} 处 · 归并后 {b} 条（归并键=文件+规则；证据位置全保留）。",
+        "Raw matches: {a} · grouped findings: {b} (grouping key = file + rule; "
+        "all evidence locations preserved).",
     ),
     "html.conclusion_h": ("整体结论", "Conclusion"),
     "html.audit_h": ("审计轨迹", "Audit trail"),

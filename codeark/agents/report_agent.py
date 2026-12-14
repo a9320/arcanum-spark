@@ -269,18 +269,37 @@ def build_sarif(findings: list[dict]) -> dict:
             "error" if sev in ("critical", "high") or conf == "high"
             else "warning"
         )
+        # T61-D4④：SARIF 携带 evidence_locations（与 report.json 同构的完整列表，
+        # 含 line/evidence/severity/occurrence_lines）——此前外部消费者只能看到
+        # 主 location（最高 severity 那条，保持不变），跨行证据在 SARIF 面不可见。
+        locs = f.get("evidence_locations")
+        properties = {"evidence_locations": locs} if isinstance(locs, list) and locs else {}
         results.append({
             "ruleId": rule_id,
             "level": level,
             "message": {"text": f.get("evidence") or f.get("description") or f.get("title")},
             **({"locations": [loc]} if loc else {}),
+            **({"properties": properties} if properties else {}),
         })
+    # T61-D4①：run 级 raw/grouped 双计数——raw=各 finding 证据位置数之和
+    # （无 evidence_locations 键的条目按一条原始命中计 1），与 render_report
+    # 写入 meta.raw_matches 的语义一致（T47 恒等式：Σ evidence_locations == raw）。
+    raw_matches = sum(
+        len(f["evidence_locations"])
+        if isinstance(f.get("evidence_locations"), list) and f["evidence_locations"]
+        else 1
+        for f in findings
+    )
     return {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": SARIF_VERSION,
         "runs": [{
             "tool": {"driver": {"name": "CodeRisk Arcanum", "informationUri": "https://www.modelscope.cn/studios/Weike22/coderisk-arcanum", "rules": list(rules.values())}},
             "results": results,
+            "properties": {
+                "raw_matches": raw_matches,
+                "grouped_findings": len(findings),
+            },
         }],
     }
 
@@ -328,6 +347,12 @@ def build_markdown(
         lines.append(t("md.summary_top_ranked", a=top_file, b=top_line, c=top_title))
     else:
         lines.append(t("md.summary_clean"))
+    # T61-D4①：raw/grouped 双口径行（对齐 report.json 的 meta 字段名与语义）——
+    # 仅 meta 携带 raw_matches 时渲染；直调 build_markdown 且 meta 无此键的
+    # 旧调用方（含金标路径）输出逐字节不变。
+    if m.get("raw_matches") is not None:
+        lines.append(t("md.summary_raw_grouped",
+                       a=m["raw_matches"], b=m["grouped_findings"]))
     if m.get("dry_run"):
         lines += [t("md.summary_mode_dry"), t("md.summary_note_dry"), t("md.summary_next_dry")]
     else:
@@ -537,7 +562,20 @@ def build_html(
         parts.append(f'<div class="card"><b>{_esc(value)}</b><span>{_esc(label)}</span></div>')
     parts.append("</div>")
     # T26-fix：findings 与 PITAX rule hits 口径不同，并列须解释（否则出现无说明的 4 vs 0）
-    parts.append(f'<p class="note">{t("html.note_counts")}</p>')
+    # T61-D4③：slim / docs-scan 入口 meta 无 agent0_findings 键——原 note 的
+    # "0 = 无确定性规则命中"在此失实（控制台 findings: N 即确定性原始命中），
+    # 换用 note_counts_slim；主应用（agent0_findings 键存在，含空列表）维持原 note。
+    note_key = (
+        "html.note_counts_slim"
+        if "agent0_findings" not in m and m.get("raw_matches") is not None
+        else "html.note_counts"
+    )
+    parts.append(f'<p class="note">{t(note_key)}</p>')
+    # T61-D4①：raw/grouped 双口径行（同 md 侧条件，仅 meta 携带 raw_matches 时渲染）。
+    if m.get("raw_matches") is not None:
+        parts.append(
+            f'<p class="note">{t("html.note_raw_grouped", a=m["raw_matches"], b=m["grouped_findings"])}</p>'
+        )
 
     if conclusion:
         parts += [f"<h2>{t('html.conclusion_h')}</h2>", f"<p>{_esc(conclusion)}</p>"]
