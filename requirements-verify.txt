@@ -1,9 +1,13 @@
-# 验证五步最小依赖集（零 LLM，2026-11-15 干净 venv 实测 verify.sh 5/5）
+# 验证五步最小依赖集（零 LLM；Python 3.12.10 / 3.13.14 干净 venv 实测 verify.sh 5/5）
 #
 # 用途：仅覆盖 README「5 分钟复现」的验证五步（pytest + 确定性扫描 + 回归核对）。
-# 说明：包内 requirements.txt 是完整部署清单（含 transformers 模型栈）；因上游
-# PyPI 元数据变更（transformers 5.14+ 要求 huggingface-hub>=1.5，与清单钉版冲突），
-# 完整清单在部分环境会 ResolutionImpossible——**验证不需要安装它**。
+# 分层说明：
+# - 本文件 = 最小验证依赖；完整模型栈见 requirements.txt（含 transformers/
+#   huggingface-hub/gradio 及 numpy/scipy 等兼容护栏），**验证不需要安装它**。
+# - numpy / scipy 不属于验证路径：验证代码无直接 import，且下列依赖不需要它们
+#   作为必需 base requirement（仅 strands/openai 的可选 extras 才带 numpy）。
+#   完整模型栈 requirements.txt 保留 numpy>=1.26,<2 / scipy>=1.11,<1.14 作为
+#   PyTorch/ROCm wheel 与 Transformers/ModernBERT 的兼容性护栏。
 #
 # 用法：pip install -r requirements-verify.txt
 
@@ -15,8 +19,6 @@ redis>=5.2
 celery>=5.4
 rich>=13.0
 httpx>=0.28
-numpy>=1.26,<2
-scipy>=1.11,<1.14
 pytest>=8.3
 pytest-asyncio>=0.24
 strands-agents==1.56.0

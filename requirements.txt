@@ -1,4 +1,4 @@
-# CodeRisk Cloud × Arcanum — Python 依赖（Python 3.10+）
+# CodeRisk Cloud × Arcanum — 完整部署依赖清单（含模型栈；确定性最小验证见 requirements-verify.txt）
 # 说明：PITAX 检测引擎（app/pitax/）零第三方依赖，纯标准库即可运行。
 # 版本策略：一律范围约束——创空间构建环境（gradio 6.17.3 要求 fastapi>=0.115.2 /
 # httpx>=0.28.1 / python-multipart>=0.0.18），精确钉版会 ResolutionImpossible。
@@ -16,13 +16,15 @@ celery>=5.4
 # ── 引擎层（engine/，传统漏洞检测：静态分析/污点/依赖/LLM 语义）──
 rich>=13.0        # 引擎控制台输出（硬依赖）
 httpx>=0.28       # Nutrient DWS PDF + LLM client（llama.cpp OpenAI 兼容接口）
-# numpy 上界：ROCm wheel 生态对 numpy 2.x 兼容不完整（AMD 社区问答 ID 612/192——
-# numpy 2.0 与 ROCm torch wheel 组合报错，官方安装矩阵钉 1.26.4）。范围表达沿用本文
-# 件"范围约束"策略；DSW 上若已装 2.x，下次 pip install -r 会回落到 <2（预期行为）。
+# numpy 上界（模型栈兼容约束，非确定性扫描核心依赖）：ROCm wheel 生态对 numpy 2.x
+# 兼容不完整（AMD 社区问答 ID 612/192——numpy 2.0 与 ROCm torch wheel 组合报错，
+# 官方安装矩阵钉 1.26.4）。范围表达沿用本文件"范围约束"策略；DSW 上若已装 2.x，
+# 下次 pip install -r 会回落到 <2（预期行为）。
 numpy>=1.26,<2
-# scipy 上界：2026-11-08 DSW 实锤——未钉 scipy 漂移到 2026 新版后要求 numpy>=2.0，
-# 与上面 numpy<2 组合下 scipy 导入崩在 np.long（transformers ModernBert 懒加载被
-# 连带打死=laya gate fallback）。1.13.1 = 最后兼容 numpy 1.26 的版本线。
+# scipy 上界（模型栈兼容约束，非确定性扫描核心依赖）：2026-11-08 DSW 实锤——未钉
+# scipy 漂移到 2026 新版后要求 numpy>=2.0，与上面 numpy<2 组合下 scipy 导入崩在
+# np.long（transformers ModernBert 懒加载被连带打死=laya gate fallback）。
+# 1.13.1 = 最后兼容 numpy 1.26 的版本线。
 scipy>=1.11,<1.14
 # huggingface-hub 区间：跟随 transformers 5.x 现行 PyPI 元数据——5.14.0/5.14.1/5.15.0/
 # 5.15.1 均要求 huggingface-hub>=1.5.0,<2.0（requires_dist 双源实证）。旧钉 >=0.34,<1.0
