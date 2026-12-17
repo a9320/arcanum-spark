@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -255,6 +256,50 @@ def test_cleanup_dry_run_previews_plan_b_and_protects_gate(tmp_path):
     delete_lines = [ln for ln in err.splitlines() if "[dry-run] az" in ln and "delete" in ln]
     assert delete_lines, err
     assert not any("arca-cs-ic27" in ln or "arca-lang-ic27" in ln for ln in delete_lines), err
+
+
+def _env_without_az(tmp_path):
+    """隔离 PATH（只留空目录）→ az 不可见；不依赖开发机是否安装 Azure CLI。"""
+    empty_bin = tmp_path / "empty-bin"
+    empty_bin.mkdir(exist_ok=True)
+    env = dict(os.environ)
+    env["PATH"] = str(empty_bin)
+    return env
+
+
+@pytest.mark.skipif(BASH is None, reason="需要 Git Bash / MSYS bash（WSL 桩不算）")
+def test_cleanup_dry_run_works_without_az(tmp_path):
+    """P0-2：无 az CLI 的干净机器 dry-run 仍 exit 0 并完整输出清理计划。"""
+    done = subprocess.run(
+        [BASH, (AZDIR / "cleanup_10_services.sh").as_posix()],
+        env=_env_without_az(tmp_path),
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        cwd=tmp_path,
+    )
+    assert done.returncode == 0, done.stderr
+    err = done.stderr
+    assert "dry-run" in err
+    assert "az containerapp delete -n arca-aca-logflood" in err
+    assert "az appservice plan delete -n arca-asp-ic27" in err
+    assert "az sql server delete -n arca-sql-ic27" in err
+    assert "保留 arca-kv-ic27" in err
+    delete_lines = [ln for ln in err.splitlines() if "[dry-run] az" in ln and "delete" in ln]
+    assert delete_lines, err
+    assert not any("arca-cs-ic27" in ln or "arca-lang-ic27" in ln for ln in delete_lines), err
+
+
+@pytest.mark.skipif(BASH is None, reason="需要 Git Bash / MSYS bash（WSL 桩不算）")
+def test_cleanup_yes_without_az_fails_explicitly(tmp_path):
+    """P0-2：无 az CLI 时 --yes 真实执行必须明确报错并返回非零（不静默跳过）。"""
+    done = subprocess.run(
+        [BASH, (AZDIR / "cleanup_10_services.sh").as_posix(), "--yes"],
+        env=_env_without_az(tmp_path),
+        capture_output=True, text=True, encoding="utf-8", errors="replace",
+        cwd=tmp_path,
+    )
+    assert done.returncode != 0
+    assert "未找到 az CLI" in done.stderr
+    assert "+ az " not in done.stderr          # 未进入任何真实 az 调用
 
 
 @pytest.mark.skipif(BASH is None, reason="需要 Git Bash / MSYS bash（WSL 桩不算）")
