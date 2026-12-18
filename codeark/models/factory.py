@@ -145,9 +145,33 @@ def _extract_key(raw: str) -> str:
     return lines[0] if lines else ""
 
 
-def _credential_error(provider: ModelProvider | str) -> FileNotFoundError:
-    """P1-7：凭据配置错误只保留 provider 与类别，不暴露文件名/目录/环境变量名。"""
+def _credential_error(
+    provider: ModelProvider | str, *, reason: str = "missing"
+) -> FileNotFoundError | PermissionError | OSError:
+    """P1-7：凭据配置错误只保留 provider 与类别，不暴露文件名/目录/环境变量名。
+
+    reason 区分故障类别：missing → FileNotFoundError；permission → PermissionError；
+    其他读取失败 → 通用 OSError（读取失败），避免把权限/读取错误误报成文件缺失。
+    """
     name = provider.value if isinstance(provider, ModelProvider) else str(provider)
+    if reason == "permission":
+        if is_en():
+            return PermissionError(
+                f"credentials for provider '{name}' are not readable "
+                "(permission denied; see the documented credential setup)"
+            )
+        return PermissionError(
+            f"{name} 服务商的凭据文件无法读取（权限不足；请检查文档中的凭据配置说明）"
+        )
+    if reason == "read":
+        if is_en():
+            return OSError(
+                f"credentials for provider '{name}' could not be read "
+                "(read failure; see the documented credential setup)"
+            )
+        return OSError(
+            f"{name} 服务商的凭据文件读取失败（请检查文档中的凭据配置说明）"
+        )
     if is_en():
         return FileNotFoundError(
             f"credentials are not configured for provider '{name}' "
@@ -184,14 +208,19 @@ def _read_key(filename: str, provider: ModelProvider) -> str:
     """
     key_dir = os.getenv("CODERISK_KEY_DIR", "")
     if not key_dir:
-        raise _credential_error(provider) from None
+        raise _credential_error(provider, reason="missing") from None
     p = Path(key_dir) / filename
     if not p.exists():
-        raise _credential_error(provider) from None
+        raise _credential_error(provider, reason="missing") from None
     try:
-        return _extract_key(p.read_text(encoding="utf-8-sig"))
+        raw = p.read_text(encoding="utf-8-sig")
+    except PermissionError:
+        raise _credential_error(provider, reason="permission") from None
+    except FileNotFoundError:
+        raise _credential_error(provider, reason="missing") from None
     except OSError:
-        raise _credential_error(provider) from None
+        raise _credential_error(provider, reason="read") from None
+    return _extract_key(raw)
 
 
 # 创空间等没有本地 key 文件的环境：环境变量优先（空间设置页配置，保存后不可回查）

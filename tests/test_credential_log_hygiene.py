@@ -105,6 +105,60 @@ def test_get_key_with_key_dir_missing_file_never_leaks_path(
             assert token not in msg, token
 
 
+def test_get_key_permission_error_keeps_permission_category(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _clear_credentials(monkeypatch)
+    key_dir = tmp_path / "secret-key-dir"
+    key_dir.mkdir()
+    (key_dir / "my-tokenrouter.txt").write_text("sk-hidden-value", encoding="utf-8")
+    monkeypatch.setenv("CODERISK_KEY_DIR", str(key_dir))
+
+    def _deny_read(self: Path, *args: object, **kwargs: object) -> str:
+        raise PermissionError(f"permission denied: {self}")
+
+    monkeypatch.setattr(Path, "read_text", _deny_read)
+    with pytest.raises(PermissionError) as excinfo:
+        get_key(ModelProvider.GLM)
+    msg = str(excinfo.value)
+    assert "glm" in msg
+    assert "权限不足" in msg
+    assert "凭据文件缺失" not in msg
+    assert "sk-hidden-value" not in msg
+    assert str(tmp_path) not in msg
+    assert "secret-key-dir" not in msg
+    for token in SENSITIVE:
+        assert token not in msg, token
+
+
+def test_get_key_other_read_error_is_not_reported_as_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _clear_credentials(monkeypatch)
+    key_dir = tmp_path / "secret-key-dir"
+    key_dir.mkdir()
+    (key_dir / "my-tokenrouter.txt").write_text("sk-hidden-value", encoding="utf-8")
+    monkeypatch.setenv("CODERISK_KEY_DIR", str(key_dir))
+
+    def _fail_read(self: Path, *args: object, **kwargs: object) -> str:
+        raise OSError(f"read failed for {self}")
+
+    monkeypatch.setattr(Path, "read_text", _fail_read)
+    with pytest.raises(OSError) as excinfo:
+        get_key(ModelProvider.GLM)
+    err = excinfo.value
+    assert type(err) is OSError
+    msg = str(err)
+    assert "glm" in msg
+    assert "读取失败" in msg
+    assert "凭据文件缺失" not in msg
+    assert "sk-hidden-value" not in msg
+    assert str(tmp_path) not in msg
+    assert "secret-key-dir" not in msg
+    for token in SENSITIVE:
+        assert token not in msg, token
+
+
 def test_get_key_env_override_still_works(monkeypatch: pytest.MonkeyPatch) -> None:
     _clear_credentials(monkeypatch)
     monkeypatch.setenv("TOKENROUTER_API_KEY", "sk-test-value-not-printed")
