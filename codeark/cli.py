@@ -43,6 +43,7 @@ from codeark.graph.gate_factory import build_gate_from_env
 from codeark.graph.pipeline import run_pipeline
 from codeark.models.factory import make_stage_models_from_env
 from codeark.pitax.detectors import is_ai_config_path
+from codeark.report_lang import is_en
 
 # 要读的代码文件扩展名
 _SOURCE_EXTS = {
@@ -141,6 +142,18 @@ async def _main(args: argparse.Namespace) -> int:
 
     # 打印摘要
     print(f"\n⚖️  Risk score: {result.risk_score}/100")
+    if is_en():
+        print(
+            "   Severity-weighted sum (critical=4, high=3, medium=2, low=1; capped at 100). "
+            "This is a triage aid, not a probability or statistically calibrated risk estimate. "
+            "Review severity counts and individual findings when prioritizing remediation."
+        )
+    else:
+        print(
+            "   风险分按严重度加权累加（critical=4、high=3、medium=2、low=1，最高封顶 100），"
+            "用于辅助问题分诊和修复优先级判断；它不是概率，也不是经过统计校准的风险估计。"
+            "实际处置应结合各严重度数量和具体 finding 判断。"
+        )
     print(f"   Agent0 PITAX hits: {len(result.agent0_findings)}")
     hyps = getattr(result.hypothesis_set, "hypotheses", [])
     print(f"   Scout hypotheses: {len(hyps)}")

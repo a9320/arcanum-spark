@@ -170,6 +170,24 @@ Any CUDA/OpenAI-compatible box works the same way: start the five llama-servers 
 
 > CWE/ATLAS mappings are annotated only where the official taxonomy defines them; AML.T0051.001 = Indirect LLM Prompt Injection.
 
+## Scoring and confidence semantics
+
+**Risk score.** `risk_score` (0-100) is a severity-weighted sum of grouped findings: `critical=4, high=3, medium=2, low=1`, capped at 100. It is a triage aid for prioritizing remediation — **not a probability and not a statistically calibrated risk estimate**. Review severity counts and individual findings when prioritizing remediation.
+
+**Confidence fields are layer-specific and are not calibrated probabilities.**
+
+- **PITAX rule-confidence metadata (90/70):** Fixed values assigned by deterministic rules to represent rule-defined detection certainty (PIT-E-07 / PIT-E-14 / PIT-E-36 use 70; the other PITAX rules use 90). These are rule metadata, not a percentage probability.
+- **LLM hypothesis confidence (high/medium/low):** A qualitative model self-assessment of a hypothesis awaiting verification.
+- **LLM verification confidence (0-1):** A numerical model self-assessment produced during verification; it is not statistically calibrated.
+- **LLM final-finding confidence (0-1):** The model confidence field in the final report; it is not statistically calibrated.
+
+These values come from different processing layers and have different definitions and types. They should not be directly compared or interpreted as probabilities of real-world events. The HTML report currently renders the raw confidence value (for example `90` or `70` for rule metadata, or `0.9` for model confidence) under the label `置信度` / `Confidence` without a per-source distinction; this is a known presentation limitation tracked separately.
+
+**中文口径（与 CLI / Markdown 一致）**
+
+- 风险分按严重度加权累加（critical=4、high=3、medium=2、low=1，最高封顶 100），用于辅助问题分诊和修复优先级判断；它不是概率，也不是经过统计校准的风险估计。实际处置应结合各严重度数量和具体 finding 判断。
+- 置信度按层定义：PITAX 规则置信元数据 90/70（规则固定赋值，非统计概率）；LLM 假设置信度 high/medium/low；LLM 验证/最终 finding 置信度 0-1（模型自评，未校准）；不可横向比较或当作概率。
+
 ## Project structure
 
 ```

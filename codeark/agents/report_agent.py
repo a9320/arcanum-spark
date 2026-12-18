@@ -515,6 +515,7 @@ def build_markdown(
         "md.glossary.sev",
         "md.glossary.line",
         "md.glossary.score",
+        "md.glossary.confidence",
         "md.glossary.verdict",
     ):
         lines.append(t(key))
