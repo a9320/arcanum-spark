@@ -205,7 +205,7 @@ def _read_key(filename: str, provider: ModelProvider) -> str:
 
     P1-7：异常信息仅保留 provider 与错误类别，不输出文件名、目录、环境变量名或绝对路径。
     直接由 read_text() 的异常分类：缺失 → 脱敏 FileNotFoundError；权限不足 → 脱敏
-    PermissionError；其他读取错误 → 脱敏通用 OSError。
+    PermissionError；其他读取错误（含非 UTF-8 解码失败）→ 脱敏通用 OSError。
     """
     key_dir = os.getenv("CODERISK_KEY_DIR", "")
     if not key_dir:
@@ -217,6 +217,8 @@ def _read_key(filename: str, provider: ModelProvider) -> str:
         raise _credential_error(provider, reason="permission") from None
     except FileNotFoundError:
         raise _credential_error(provider, reason="missing") from None
+    except UnicodeError:
+        raise _credential_error(provider, reason="read") from None
     except OSError:
         raise _credential_error(provider, reason="read") from None
     return _extract_key(raw)

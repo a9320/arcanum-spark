@@ -159,6 +159,29 @@ def test_get_key_other_read_error_is_not_reported_as_missing(
         assert token not in msg, token
 
 
+def test_get_key_invalid_utf8_credential_file_is_sanitized(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _clear_credentials(monkeypatch)
+    key_dir = tmp_path / "secret-key-dir"
+    key_dir.mkdir()
+    (key_dir / "my-tokenrouter.txt").write_bytes(b"\xff\xfeINVALID-RAW-BYTES")
+    monkeypatch.setenv("CODERISK_KEY_DIR", str(key_dir))
+    with pytest.raises(OSError) as excinfo:
+        get_key(ModelProvider.GLM)
+    err = excinfo.value
+    assert type(err) is OSError
+    msg = str(err)
+    assert "glm" in msg
+    assert "读取失败" in msg
+    assert "凭据文件缺失" not in msg
+    assert "INVALID-RAW-BYTES" not in msg
+    assert str(tmp_path) not in msg
+    assert "secret-key-dir" not in msg
+    for token in SENSITIVE:
+        assert token not in msg, token
+
+
 def test_get_key_env_override_still_works(monkeypatch: pytest.MonkeyPatch) -> None:
     _clear_credentials(monkeypatch)
     monkeypatch.setenv("TOKENROUTER_API_KEY", "sk-test-value-not-printed")
