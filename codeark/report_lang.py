@@ -189,8 +189,12 @@ _STRINGS: dict[str, tuple[str, str]] = {
         "- File/line: where the issue is; jump there to verify.",
     ),
     "md.glossary.score": (
-        "- 风险分（0-100）：由代码按严重级累加，不由模型给出。",
-        "- Risk score (0-100): summed by code from severities, never produced by the model.",
+        "- 风险分（0-100）：按严重度加权累加（critical=4、high=3、medium=2、low=1，最高封顶 100），用于辅助问题分诊和修复优先级判断；不是概率，也不是经过统计校准的风险估计。",
+        "- Risk score (0-100): severity-weighted sum (critical=4, high=3, medium=2, low=1; capped at 100) for triage and remediation priority; it is not a probability or a statistically calibrated risk estimate.",
+    ),
+    "md.glossary.confidence": (
+        "- 置信度：不同层含义不同——PITAX 规则置信元数据 90/70（规则固定赋值，非统计概率）；LLM 假设置信度 high/medium/low；LLM 验证/最终 finding 置信度 0-1（模型自评，未校准）；不可横向比较或当作概率。",
+        "- Confidence: meanings differ by layer - PITAX rule-confidence metadata 90/70 (fixed rule values, not statistical probabilities); LLM hypothesis confidence high/medium/low; LLM verification/final-finding confidence 0-1 (model self-assessment, not calibrated). Do not compare across layers or read them as probabilities.",
     ),
     "md.glossary.verdict": (
         "- UNCERTAIN：证据不足时不硬判；确认必须有工具输出（E1）或仓内原文+行号（E2）。",
