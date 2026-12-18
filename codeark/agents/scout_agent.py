@@ -19,7 +19,12 @@ import re
 from strands import Agent
 from strands.models import OpenAIModel
 
-from codeark.models.factory import make_model, ModelProvider, ModelTier
+from codeark.models.factory import (
+    make_model,
+    model_init_failure_summary,
+    ModelProvider,
+    ModelTier,
+)
 from codeark.models.routing import redact_error
 from codeark.report_lang import is_en
 from codeark.models.schemas import HypothesisSet
@@ -190,17 +195,18 @@ def build_scout_agent(
 
 def _make_fallback_scout() -> OpenAIModel:
     """按优先级尝试构造模型，失败则抛出异常。"""
-    attempts = [
-        ("GLM-5.3", lambda: make_model(ModelProvider.GLM, ModelTier.FLASH)),
-        ("DeepSeek-V4-Flash", lambda: make_model(ModelProvider.DEEPSEEK, ModelTier.FLASH)),
-        ("Qwen-3.8-Flash-Next", lambda: make_model(ModelProvider.QWEN, ModelTier.FLASH)),
-    ]
-    for name, fn in attempts:
+    attempts = (
+        lambda: make_model(ModelProvider.GLM, ModelTier.FLASH),
+        lambda: make_model(ModelProvider.DEEPSEEK, ModelTier.FLASH),
+        lambda: make_model(ModelProvider.QWEN, ModelTier.FLASH),
+    )
+    failures: list[Exception] = []
+    for attempt in attempts:
         try:
-            return fn()
-        except Exception as e:
-            print(f"[Scout] {name} initialization failed: {e}" if is_en()
-                  else f"[Scout] {name} 初始化失败: {e}")
+            return attempt()
+        except Exception as exc:
+            failures.append(exc)
+    print(model_init_failure_summary("Scout", failures))
     raise RuntimeError("All Scout models failed to initialize" if is_en()
                        else "所有 Scout 模型初始化均失败")
 

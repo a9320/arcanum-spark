@@ -19,7 +19,12 @@ import re
 from strands import Agent
 from strands.models import OpenAIModel
 
-from codeark.models.factory import make_model, ModelProvider, ModelTier
+from codeark.models.factory import (
+    make_model,
+    model_init_failure_summary,
+    ModelProvider,
+    ModelTier,
+)
 from codeark.models.schemas import (
     AttackChain,
     FinalReport,
@@ -159,18 +164,19 @@ def build_arbiter_agent(model: OpenAIModel | None = None) -> Agent:
 
 def _make_model_fallback() -> OpenAIModel:
     """按优先级尝试构造模型（GLM-5.3 优先 = 去相关第二票）。"""
-    attempts = [
-        ("GLM-5.3", lambda: make_model(ModelProvider.GLM, ModelTier.PRO)),
-        ("Kimi-K3", lambda: make_model(ModelProvider.KIMI, ModelTier.PRO)),
-        ("DeepSeek-V4-Pro", lambda: make_model(ModelProvider.DEEPSEEK, ModelTier.PRO)),
-        ("DeepSeek-V4-Flash", lambda: make_model(ModelProvider.DEEPSEEK, ModelTier.FLASH)),
-    ]
-    for name, fn in attempts:
+    attempts = (
+        lambda: make_model(ModelProvider.GLM, ModelTier.PRO),
+        lambda: make_model(ModelProvider.KIMI, ModelTier.PRO),
+        lambda: make_model(ModelProvider.DEEPSEEK, ModelTier.PRO),
+        lambda: make_model(ModelProvider.DEEPSEEK, ModelTier.FLASH),
+    )
+    failures: list[Exception] = []
+    for attempt in attempts:
         try:
-            return fn()
-        except Exception as e:
-            print(f"[Arbiter] {name} initialization failed: {e}" if is_en()
-                  else f"[Arbiter] {name} 初始化失败: {e}")
+            return attempt()
+        except Exception as exc:
+            failures.append(exc)
+    print(model_init_failure_summary("Arbiter", failures))
     raise RuntimeError("All Arbiter models failed to initialize" if is_en()
                        else "所有 Arbiter 模型初始化均失败")
 
