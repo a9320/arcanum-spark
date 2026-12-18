@@ -203,15 +203,14 @@ def model_init_failure_summary(stage: str, failures: list[BaseException]) -> str
 def _read_key(filename: str, provider: ModelProvider) -> str:
     """读取 API Key 文件——目录经环境变量 CODERISK_KEY_DIR 注入（P2 隐私：私有路径不入库）。
 
-    P1-7：异常信息仅保留 provider 与错误类别（missing credential file），不输出
-    文件名、目录、环境变量名或绝对路径；读取失败同样转为脱敏后的 FileNotFoundError。
+    P1-7：异常信息仅保留 provider 与错误类别，不输出文件名、目录、环境变量名或绝对路径。
+    直接由 read_text() 的异常分类：缺失 → 脱敏 FileNotFoundError；权限不足 → 脱敏
+    PermissionError；其他读取错误 → 脱敏通用 OSError。
     """
     key_dir = os.getenv("CODERISK_KEY_DIR", "")
     if not key_dir:
         raise _credential_error(provider, reason="missing") from None
     p = Path(key_dir) / filename
-    if not p.exists():
-        raise _credential_error(provider, reason="missing") from None
     try:
         raw = p.read_text(encoding="utf-8-sig")
     except PermissionError:
