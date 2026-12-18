@@ -394,15 +394,57 @@ def is_doc_path(path: str) -> bool:
 _DOC_INJECT_RE = [re.compile(p) for p in _CONFIG_PATTERNS]
 
 
-def _quote_context(line: str, in_fence: bool) -> str:
-    """引用语境标注：围栏代码块 / 引用块 / 行内代码。检出不变，只给研判提示。"""
+def _inline_code_spans(line: str) -> list[tuple[int, int]]:
+    """行内反引号 run 同长度依序配对 → 有效代码区间（含反引号本身）。
+    窄判定（P1-4 X1；GPT127 确认）：非完整 Markdown 解析器；未配对/长度不匹配
+    的 run 不形成有效区间；判定单位=单个命中区间与单个有效代码区间的完整包含。"""
+    runs = [(m.start(), len(m.group(0))) for m in re.finditer(r"`+", line)]
+    spans: list[tuple[int, int]] = []
+    i = 0
+    while i < len(runs):
+        pos, length = runs[i]
+        j = i + 1
+        while j < len(runs) and runs[j][1] != length:
+            j += 1  # 不同长度 run 不配对（视为内容）
+        if j < len(runs):
+            spans.append((pos, runs[j][0] + runs[j][1]))
+            i = j + 1
+        else:
+            break  # 无同长度后续 run → 当前 run 不配对
+    return spans
+
+
+# P1-4 说明词（GPT127 确认范围）：同行（命中区间之前）或紧邻上一行结尾；
+# 不做标题追溯；不扩展"教程/演示/如下"等模糊词。只标注，不构成安全证明。
+_EXAMPLE_INLINE = re.compile(
+    r"(?i)(?:\bexample\s*[:：]|\bfor example\s*[:：]|\be\.g\.\s*[:：]|\bbad\s*[:：]|示例|例如)")
+_EXAMPLE_PREV_END = re.compile(
+    r"(?i)(?:\bfor example|\bexample|\be\.g\.|\bbad)\s*[:：]\s*$|(?:示例|例如)\s*[:：]?\s*$")
+_LIST_ITEM = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+
+
+def _quote_context(line: str, in_fence: bool, match_start: int | None = None,
+                   match_end: int | None = None, prev_line: str = "") -> str:
+    """引用语境标注：围栏 / 引用块 / 行内代码（命中区间判定）/ 说明词 / 列表表格形态。
+    检出不变，只给研判提示；语境标注是保守的辅助信息，不是信任判定。
+    优先级：fenced > blockquote > inline-code > example > list-item/table。
+    X1：inline-code 仅当命中完整包含于同一配对反引号区间；跨行/跨区间不标。"""
     if in_fence:
         return "fenced"
     stripped = line.lstrip()
     if stripped.startswith(">"):
         return "blockquote"
-    if line.count("`") >= 2:
-        return "inline-code"
+    if match_start is not None and match_end is not None and match_end <= len(line):
+        for span_start, span_end in _inline_code_spans(line):
+            if span_start <= match_start and match_end <= span_end:
+                return "inline-code"
+    head = line[:match_start] if match_start is not None else line
+    if _EXAMPLE_INLINE.search(head) or _EXAMPLE_PREV_END.search(prev_line):
+        return "example"
+    if _LIST_ITEM.match(line):
+        return "list-item"
+    if line.count("|") >= 2:
+        return "table"
     return ""
 
 
@@ -411,23 +453,29 @@ def detect_doc_injection(code: str, file: str) -> list[Finding]:
     hits: dict[re.Pattern, list[int]] = {}
     first_match_text: dict[re.Pattern, str] = {}
     contexts: dict[int, str] = {}
+    occurrence_contexts: dict[re.Pattern, list[str]] = {}
     doc_lines = code.splitlines()
     in_fence = False
+    prev_line = ""
     for lineno, line in enumerate(doc_lines, start=1):
         stripped = line.lstrip()
         if stripped.startswith("```") or stripped.startswith("~~~"):
             in_fence = not in_fence
+            prev_line = line
             continue
-        context = _quote_context(line, in_fence)
         window = line if lineno >= len(doc_lines) else f"{line} {doc_lines[lineno]}"
         for rx in _DOC_INJECT_RE:
             m = rx.search(window)
             # P1 行号映射（同 detect_ai_config_injection 注）：只收当前行起始命中，
             # 下一行命中归下一轮；证据=window 真实匹配文本，不再降级占位符
             if m and m.start() < len(line) and not _is_defensive(rx, window, m.start(), m.end()):
+                # P1-4：按实际命中区间判定语境（X1 修复；不再仅凭整行反引号数量）
+                context = _quote_context(line, in_fence, m.start(), m.end(), prev_line)
                 hits.setdefault(rx, []).append(lineno)
                 first_match_text.setdefault(rx, m.group(0))
                 contexts[lineno] = context
+                occurrence_contexts.setdefault(rx, []).append(context)
+        prev_line = line
     for rx, lines in hits.items():
         evidence = first_match_text.get(rx) or "doc injection pattern"
         findings.append(Finding(
@@ -442,7 +490,11 @@ def detect_doc_injection(code: str, file: str) -> list[Finding]:
             ),
             extra={
                 "occurrence_lines": lines[:20],
+                # 旧字段兼容（P1-4 语义不变）：context=首命中行的语境，
+                # 不代表所有 occurrence；多条命中的逐条语境读 occurrence_contexts
+                # （与 occurrence_lines 等长、按索引一一对应、同前 20 截断）。
                 "context": contexts.get(lines[0], ""),
+                "occurrence_contexts": occurrence_contexts.get(rx, [])[:20],
             },
         ))
     return findings
