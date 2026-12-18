@@ -36,6 +36,7 @@ __all__ = [
     "make_openai_compatible_model",
     "make_stage_models_from_env",
     "make_stage_tuning_from_env",
+    "model_init_failure_summary",
 ]
 
 
@@ -144,22 +145,53 @@ def _extract_key(raw: str) -> str:
     return lines[0] if lines else ""
 
 
-def _read_key(filename: str) -> str:
-    """读取 API Key 文件——目录经环境变量 CODERISK_KEY_DIR 注入（P2 隐私：私有路径不入库）。"""
+def _credential_error(provider: ModelProvider | str) -> FileNotFoundError:
+    """P1-7：凭据配置错误只保留 provider 与类别，不暴露文件名/目录/环境变量名。"""
+    name = provider.value if isinstance(provider, ModelProvider) else str(provider)
+    if is_en():
+        return FileNotFoundError(
+            f"credentials are not configured for provider '{name}' "
+            "(missing credential file; see the documented credential setup)"
+        )
+    return FileNotFoundError(
+        f"{name} 服务商的凭据未正确配置（凭据文件缺失；请检查文档中的凭据配置说明）"
+    )
+
+
+def model_init_failure_summary(stage: str, failures: list[BaseException]) -> str:
+    """P1-7：按阶段汇总初始化失败类别与数量（不含模型名、路径、原始异常文本）。"""
+    counts: dict[str, int] = {}
+    for exc in failures:
+        if isinstance(exc, FileNotFoundError):
+            category = "credentials not configured" if is_en() else "凭据未配置"
+        else:
+            category = type(exc).__name__
+        counts[category] = counts.get(category, 0) + 1
+    detail = ", ".join(f"{name} x{count}" for name, count in counts.items())
+    if is_en():
+        return (
+            f"[{stage}] model initialization failed: {len(failures)} candidate(s) "
+            f"unavailable ({detail})"
+        )
+    return f"[{stage}] 模型初始化失败：{len(failures)} 个候选均不可用（{detail}）"
+
+
+def _read_key(filename: str, provider: ModelProvider) -> str:
+    """读取 API Key 文件——目录经环境变量 CODERISK_KEY_DIR 注入（P2 隐私：私有路径不入库）。
+
+    P1-7：异常信息仅保留 provider 与错误类别（missing credential file），不输出
+    文件名、目录、环境变量名或绝对路径；读取失败同样转为脱敏后的 FileNotFoundError。
+    """
     key_dir = os.getenv("CODERISK_KEY_DIR", "")
     if not key_dir:
-        raise FileNotFoundError(
-            f"Key file '{filename}' not found: set CODERISK_KEY_DIR to the key directory, "
-            "or use the corresponding environment variable (TOKENROUTER_API_KEY / MOONSHOT_API_KEY / AMD_API_KEY etc.)"
-            if is_en() else
-            f"找不到 key 文件 '{filename}'：请设置 CODERISK_KEY_DIR 指向 key 目录，"
-            "或改用对应环境变量（TOKENROUTER_API_KEY / MOONSHOT_API_KEY / AMD_API_KEY 等）"
-        )
+        raise _credential_error(provider) from None
     p = Path(key_dir) / filename
-    if p.exists():
+    if not p.exists():
+        raise _credential_error(provider) from None
+    try:
         return _extract_key(p.read_text(encoding="utf-8-sig"))
-    raise FileNotFoundError(f"Key file does not exist: {p}" if is_en()
-                            else f"key 文件不存在: {p}")
+    except OSError:
+        raise _credential_error(provider) from None
 
 
 # 创空间等没有本地 key 文件的环境：环境变量优先（空间设置页配置，保存后不可回查）
@@ -190,7 +222,7 @@ def get_key(provider: ModelProvider) -> str:
         ModelProvider.QWEN: "Radeon Cloud.txt",
         ModelProvider.AMD: "Radeon Cloud.txt",
     }
-    return _read_key(mapping[provider])
+    return _read_key(mapping[provider], provider)
 
 
 # ── 模型路由表 ──

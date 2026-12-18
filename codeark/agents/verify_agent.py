@@ -16,7 +16,12 @@ import re
 from strands import Agent
 from strands.models import OpenAIModel
 
-from codeark.models.factory import make_model, ModelProvider, ModelTier
+from codeark.models.factory import (
+    make_model,
+    model_init_failure_summary,
+    ModelProvider,
+    ModelTier,
+)
 from codeark.models.schemas import HypothesisSet, VerificationResult, VerificationSet
 from codeark.report_lang import is_en
 from codeark.tools.static_scan import static_scan, make_bound_tool as _bind_static
@@ -154,18 +159,19 @@ def build_verify_agent(
 
 def _make_model_fallback() -> OpenAIModel:
     """按优先级尝试构造模型（2026-09-12：DeepSeek 主判，Kimi 因余额耗尽降备选）。"""
-    attempts = [
-        ("DeepSeek-V4-Flash", lambda: make_model(ModelProvider.DEEPSEEK, ModelTier.PRO)),
-        ("Kimi-K3", lambda: make_model(ModelProvider.KIMI, ModelTier.PRO)),
-        ("GLM-5.3", lambda: make_model(ModelProvider.GLM, ModelTier.PRO)),
-        ("Qwen-3.8-Flash-Next", lambda: make_model(ModelProvider.QWEN, ModelTier.FLASH)),
-    ]
-    for name, fn in attempts:
+    attempts = (
+        lambda: make_model(ModelProvider.DEEPSEEK, ModelTier.PRO),
+        lambda: make_model(ModelProvider.KIMI, ModelTier.PRO),
+        lambda: make_model(ModelProvider.GLM, ModelTier.PRO),
+        lambda: make_model(ModelProvider.QWEN, ModelTier.FLASH),
+    )
+    failures: list[Exception] = []
+    for attempt in attempts:
         try:
-            return fn()
-        except Exception as e:
-            print(f"[Verify] {name} initialization failed: {e}" if is_en()
-                  else f"[Verify] {name} 初始化失败: {e}")
+            return attempt()
+        except Exception as exc:
+            failures.append(exc)
+    print(model_init_failure_summary("Verify", failures))
     raise RuntimeError("All Verify models failed to initialize" if is_en()
                        else "所有 Verify 模型初始化均失败")
 
