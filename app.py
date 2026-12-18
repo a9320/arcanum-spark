@@ -104,7 +104,7 @@ def scan_demo():
         "",
         "_Deterministic PITAX rule layer — zero LLM calls, fully reproducible. "
         f"{len(findings)} unique detections (deduplicated per location); the full 6-agent "
-        "pipeline's rule layer (Agent0) reports 12 raw signature matches on this repo — "
+        "pipeline's rule layer (Agent0) reports 11 raw signature matches on this repo — "
         "reproduce with `bash verify.sh`._",
     ]
     return "\n".join(lines)

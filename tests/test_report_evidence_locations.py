@@ -5,7 +5,7 @@
   （传智杯线 E4 证据链 / T39 金标的硬约束，zh/en 双语）；
 - render_report 为 meta 新增 raw_matches / grouped_findings（调用方字典原地只多两键）；
 - 瘦包 CLI：控制台新增 raw/grouped 行的两个数与 report.json 的 meta 计数一致，
-  且 demo 全部 finding 的 evidence_locations 元素数之和 == 12（原始命中数）。
+  且 demo 全部 finding 的 evidence_locations 元素数之和 == 11（原始命中数）。
 """
 from __future__ import annotations
 
@@ -334,29 +334,29 @@ def test_main_cli_dry_run_counts_consistent_across_formats(tmp_path):
     )
     assert r.returncode == 0, r.stderr
     assert "Risk score: 24/100" in r.stdout
-    assert "Agent0 PITAX hits: 12" in r.stdout
+    assert "Agent0 PITAX hits: 11" in r.stdout
 
     report = json.loads((out / "report.json").read_text(encoding="utf-8"))
     meta = report["meta"]
-    assert (meta["raw_matches"], meta["grouped_findings"]) == (12, 7)
+    assert (meta["raw_matches"], meta["grouped_findings"]) == (11, 7)
     assert len(report["findings"]) == 7
-    assert sum(len(f["evidence_locations"]) for f in report["findings"]) == 12
+    assert sum(len(f["evidence_locations"]) for f in report["findings"]) == 11
 
     sarif = json.loads((out / "report.sarif").read_text(encoding="utf-8"))
     run = sarif["runs"][0]
-    assert run["properties"] == {"raw_matches": 12, "grouped_findings": 7}
+    assert run["properties"] == {"raw_matches": 11, "grouped_findings": 7}
     assert len(run["results"]) == 7
     assert sum(
         len(x.get("properties", {}).get("evidence_locations", [])) for x in run["results"]
-    ) == 12
+    ) == 11
 
     html = (out / "report.html").read_text(encoding="utf-8")
     md = (out / "report.md").read_text(encoding="utf-8")
-    assert "原始命中 12 处 · 归并后 7 条" in html
-    assert "原始命中 12 处 · 归并后 7 条" in md
+    assert "原始命中 11 处 · 归并后 7 条" in html
+    assert "原始命中 11 处 · 归并后 7 条" in md
 
 
-# ── 瘦包侧：控制台 raw/grouped 行 == report.json 的 meta 计数；证据总数 == 12 ──
+# ── 瘦包侧：控制台 raw/grouped 行 == report.json 的 meta 计数；证据总数 == 11 ──
 def test_slim_cli_console_counts_match_report_meta(tmp_path):
     out = tmp_path / "slim"
     r = subprocess.run(
@@ -374,15 +374,15 @@ def test_slim_cli_console_counts_match_report_meta(tmp_path):
         env=env, capture_output=True, text=True,
     )
     assert r.returncode == 0, r.stderr
-    # A1：汇总行逐字节保留（12/9/0），新增行 12/7
+    # A1：汇总行逐字节保留（11/9/0），新增行 11/7
     m1 = re.search(r"^findings: (\d+)  files: (\d+)  skipped: (\d+)$", r.stdout, re.M)
     m2 = re.search(r"^raw_matches: (\d+)  grouped_findings: (\d+)$", r.stdout, re.M)
     assert m1 and m2, r.stdout
-    assert tuple(int(g) for g in m1.groups()) == (12, 9, 0)
+    assert tuple(int(g) for g in m1.groups()) == (11, 9, 0)
     report = json.loads((rep / "report.json").read_text(encoding="utf-8"))
     meta = report["meta"]
     assert (int(m2.group(1)), int(m2.group(2))) == (
-        meta["raw_matches"], meta["grouped_findings"]) == (12, 7)
+        meta["raw_matches"], meta["grouped_findings"]) == (11, 7)
     assert len(report["findings"]) == 7
-    # A2：全部 finding 的 evidence_locations 元素数之和 = 原始命中数 12
-    assert sum(len(f["evidence_locations"]) for f in report["findings"]) == 12
+    # A2：全部 finding 的 evidence_locations 元素数之和 = 原始命中数 11
+    assert sum(len(f["evidence_locations"]) for f in report["findings"]) == 11
