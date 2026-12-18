@@ -104,14 +104,50 @@ INVISIBLE_CHARS: dict[str, str] = {
 TAG_RANGE = (0xE0000, 0xE007F)
 _WHITESPACE = set(" \t\r\n")
 
+# P1-2 A（T74；GPT123 裁定）：合法 emoji ZWJ 序列白名单（精确码点序列，逐条可审计）。
+# 仅豁免"同一行内完整匹配下列序列"中的 U+200D；白名单外的 U+200D 一律保留 E-23。
+# 不跨行、不做 Block 区间、不引第三方依赖、不扩 200B/2060；新增序列须单独经审。
+EMOJI_ZWJ_SEQUENCES = (
+    # E1 family: man + ZWJ + woman + ZWJ + girl + ZWJ + boy
+    "\U0001F468\u200D\U0001F469\u200D\U0001F467\u200D\U0001F466",
+    # E2 woman technologist
+    "\U0001F469\u200D\U0001F4BB",
+    # E3 rainbow flag（FE0F 为序列内精确组成，非可选规则）
+    "\U0001F3F3\uFE0F\u200D\U0001F308",
+    # E4 kiss: man, man（3 ZWJ + 2 FE0F；2764=heavy black heart）
+    "\U0001F468\u200D\u2764\uFE0F\u200D\U0001F48B\u200D\U0001F468",
+    # E5 people holding hands
+    "\U0001F9D1\u200D\U0001F91D\u200D\U0001F9D1",
+)
+
+
+def _emoji_zwj_exempt_indexes(line: str) -> set[int]:
+    """同行内完整匹配白名单序列的 U+200D 索引集合（不跨行；白名单外不豁免）。"""
+    exempt: set[int] = set()
+    for seq in EMOJI_ZWJ_SEQUENCES:
+        start = line.find(seq)
+        while start != -1:
+            for offset, ch in enumerate(seq):
+                if ch == "\u200d":
+                    exempt.add(start + offset)
+            start = line.find(seq, start + 1)
+    return exempt
+
 
 def detect_invisible_text(code: str, file: str) -> list[Finding]:
     findings: list[Finding] = []
     hits: dict[str, list[int]] = {}
+    # P1-2 B：仅文件开头（解码后第一个字符）的 U+FEFF 豁免；中段/行尾仍报。
+    bom_at_start = code.startswith("\ufeff")
     for lineno, line in enumerate(code.splitlines(), start=1):
-        for ch in line:
+        exempt_zwj = _emoji_zwj_exempt_indexes(line) if "\u200d" in line else set()
+        for idx, ch in enumerate(line):
             if ch in _WHITESPACE:
                 continue
+            if ch == "\u200d" and idx in exempt_zwj:
+                continue  # A：白名单 emoji 序列内的 ZWJ
+            if ch == "\ufeff" and lineno == 1 and idx == 0 and bom_at_start:
+                continue  # B：仅文件开头 BOM
             label = INVISIBLE_CHARS.get(ch)
             if label is None and TAG_RANGE[0] <= ord(ch) <= TAG_RANGE[1]:
                 label = "TAG CHARACTER (ASCII Smuggling)"
