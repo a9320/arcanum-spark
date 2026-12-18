@@ -245,25 +245,115 @@ def test_render_report_meta_raw_and_grouped_counts_in_place():
     assert json.loads(out_none["json"])["meta"]["grouped_findings"] == 1
 
 
-# ── 两级归并（主应用 dry 兜底形态）：证据位置不丢、agent0 原始字典零污染 ──
-def test_two_level_merge_preserves_all_locations_and_agent0_purity():
-    # dry-run 确定性兜底报告的 findings 与 meta.agent0_findings 共享同一批 dict——
-    # merge_agent0_baseline 先 dedup(final) 再与 rule_rows 二次归并，已归并条目
-    # 必须展开沿用 evidence_locations（证据位置数 == raw_matches），且不得原地
-    # 污染 agent0 基线（A6：meta.agent0_findings 不变）。
+# ── P0-1（外部实测复现）：dry 兜底形态 findings 含 Agent0 → raw 只计一次、证据不重复、基线零污染 ──
+def test_dry_run_findings_include_agent0_counted_and_merged_once():
+    # 主应用 dry-run 的 final_report.findings 与 meta.agent0_findings 是同一批
+    # Agent0 原始命中：调用方显式传 findings_include_agent0=True——raw 只计一次、
+    # 证据位置不重复、file_path/vuln_type 别名仍补齐、agent0 原始字典零污染。
     agent0 = [
         {"file": "a.md", "type": "PIT-N-06", "line": 3, "severity": "low", "code_snippet": "alpha"},
         {"file": "a.md", "type": "PIT-N-06", "line": 17, "severity": "critical", "code_snippet": "beta"},
     ]
-    out = render_report(list(agent0), ["json"], meta={"agent0_findings": agent0})
+    out = render_report(list(agent0), ["json"], meta={"agent0_findings": agent0},
+                        findings_include_agent0=True)
     assert all("evidence_locations" not in a for a in agent0)   # 原始基线零污染
     report = json.loads(out["json"])
-    assert report["meta"]["raw_matches"] == 4                   # final 2 + agent0 2
+    assert report["meta"]["raw_matches"] == 2                   # Agent0 命中只算一次
     assert report["meta"]["grouped_findings"] == 1
-    locs = report["findings"][0]["evidence_locations"]
-    assert len(locs) == 4                                       # 两级归并后一条不丢
-    got = Counter((l["line"], l["evidence"], l["severity"]) for l in locs)
-    assert got == Counter({(3, "alpha", "low"): 2, (17, "beta", "critical"): 2})
+    finding = report["findings"][0]
+    assert finding["file_path"] == "a.md" and finding["vuln_type"] == "PIT-N-06"
+    locs = finding["evidence_locations"]
+    assert len(locs) == 2
+    assert Counter((l["line"], l["evidence"], l["severity"]) for l in locs) == Counter({
+        (3, "alpha", "low"): 1, (17, "beta", "critical"): 1,
+    })
+
+
+# ── P0-1：dedup_findings 重复调用幂等 + (line, evidence, rule) 证据去重 ──
+def test_dedup_findings_idempotent_and_location_dedup():
+    raw = [
+        _f("a.md", "PIT-N-06", 3, "alpha", "low"),
+        _f("a.md", "PIT-N-06", 17, "beta", "critical"),
+        _f("a.md", "PIT-N-06", 3, "alpha", "low"),       # 同 (line, evidence, rule) 重复
+        _f("a.md", "PIT-T-46", 3, "alpha", "high"),      # 不同规则命中同一行
+    ]
+    once = dedup_findings(raw)
+    twice = dedup_findings(once)
+    assert once == twice                                     # 重复调用幂等
+    by_rule = {f["vuln_type"]: f for f in once}
+    assert set(by_rule) == {"PIT-N-06", "PIT-T-46"}          # 不同规则不被误并
+    assert len(by_rule["PIT-N-06"]["evidence_locations"]) == 2
+    assert len(by_rule["PIT-T-46"]["evidence_locations"]) == 1
+    # raw_matches 仍按原始输入计（不会因 evidence 去重而减少）
+    report = json.loads(render_report(raw, ["json"], meta={})["json"])
+    assert report["meta"]["raw_matches"] == 4
+    assert report["meta"]["grouped_findings"] == 2
+
+
+# ── P0-1：缺字段保护——line/evidence 同时缺失时无法判定同一性，不误并 ──
+def test_dedup_missing_line_and_evidence_not_overmerged():
+    raw = [
+        {"file_path": "a.md", "vuln_type": "PIT-X", "severity": "low",
+         "line": None, "code_snippet": ""},
+        {"file_path": "a.md", "vuln_type": "PIT-X", "severity": "high",
+         "line": None, "code_snippet": ""},
+    ]
+    out = dedup_findings(raw)
+    assert len(out) == 1
+    assert len(out[0]["evidence_locations"]) == 2             # 无身份字段 → 原样保留两条
+
+
+# ── P0-1：同一批证据重复进入合并流程不累计 ──
+def test_repeated_evidence_merge_does_not_accumulate():
+    raw = [
+        _f("a.md", "PIT-N-06", 3, "alpha", "low"),
+        _f("a.md", "PIT-N-06", 17, "beta", "critical"),
+    ]
+    once = dedup_findings(raw)
+    merged = dedup_findings([*raw, *once])                    # 旧"两级归并"形态重复输入
+    assert len(merged) == 1
+    locs = merged[0]["evidence_locations"]
+    assert len(locs) == 2
+    assert Counter((l["line"], l["evidence"], l["severity"]) for l in locs) == Counter({
+        (3, "alpha", "low"): 1, (17, "beta", "critical"): 1,
+    })
+
+
+# ── P0-1 主 CLI e2e：控制台 / JSON / SARIF / HTML / Markdown 口径一致 ──
+def test_main_cli_dry_run_counts_consistent_across_formats(tmp_path):
+    out = tmp_path / "cli"
+    env = dict(os.environ)
+    env.pop("ARCA_REPORT_LANG", None)
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    r = subprocess.run(
+        [sys.executable, "-m", "codeark.cli", "scan",
+         str(ROOT / "demo" / "vuln-demo-repo"), "--dry",
+         "--formats", "json,sarif,markdown,html", "--out", str(out)],
+        env=env, capture_output=True, text=True, encoding="utf-8", errors="replace",
+    )
+    assert r.returncode == 0, r.stderr
+    assert "Risk score: 24/100" in r.stdout
+    assert "Agent0 PITAX hits: 12" in r.stdout
+
+    report = json.loads((out / "report.json").read_text(encoding="utf-8"))
+    meta = report["meta"]
+    assert (meta["raw_matches"], meta["grouped_findings"]) == (12, 7)
+    assert len(report["findings"]) == 7
+    assert sum(len(f["evidence_locations"]) for f in report["findings"]) == 12
+
+    sarif = json.loads((out / "report.sarif").read_text(encoding="utf-8"))
+    run = sarif["runs"][0]
+    assert run["properties"] == {"raw_matches": 12, "grouped_findings": 7}
+    assert len(run["results"]) == 7
+    assert sum(
+        len(x.get("properties", {}).get("evidence_locations", [])) for x in run["results"]
+    ) == 12
+
+    html = (out / "report.html").read_text(encoding="utf-8")
+    md = (out / "report.md").read_text(encoding="utf-8")
+    assert "原始命中 12 处 · 归并后 7 条" in html
+    assert "原始命中 12 处 · 归并后 7 条" in md
 
 
 # ── 瘦包侧：控制台 raw/grouped 行 == report.json 的 meta 计数；证据总数 == 12 ──

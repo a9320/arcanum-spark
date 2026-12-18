@@ -54,8 +54,13 @@ doit() {
   "$@"
 }
 
-command -v az >/dev/null 2>&1 || { echo "未找到 az CLI" >&2; exit 2; }
+# dry-run 只打印清理计划，不需要 az CLI（P0-2：与 provision_10_services.sh
+# 的 need_az 语义一致）；只有 --yes 真实执行分支才检查 az 存在与登录状态。
+need_az() {
+  command -v az >/dev/null 2>&1 || { echo "未找到 az CLI" >&2; exit 2; }
+}
 if [ "$YES" = 1 ]; then
+  need_az
   az account show "${ACCOUNT_ARGS[@]}" -o none 2>/dev/null || { echo "az 未登录" >&2; exit 2; }
 fi
 

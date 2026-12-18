@@ -140,6 +140,23 @@ def _evidence_location(f: Any) -> dict:
     return loc
 
 
+def _location_identity(loc: Any, rule: str) -> tuple | None:
+    """P0-1：evidence_locations 幂等去重键 (line, evidence, rule)。
+
+    缺失保护：line 与 evidence 同时缺失/为空时无法确认是同一处证据，返回
+    None（不参与去重、按原样保留）；rule 为空时仍以 (line, evidence) 区分，
+    只要二者至少一项非空就不会把不同条目误并成一条。
+    """
+    if not isinstance(loc, dict):
+        return None
+    line = loc.get("line")
+    line_s = None if line in (None, "") else str(line)
+    evidence = str(loc.get("evidence") or "")
+    if line_s is None and not evidence:
+        return None
+    return (line_s, evidence, rule)
+
+
 def dedup_findings(findings: list[dict]) -> list[dict]:
     """确定性去重：同 (file_path, vuln_type/rule) 合并为一条，保留最高 severity。
 
@@ -147,25 +164,45 @@ def dedup_findings(findings: list[dict]) -> list[dict]:
     ``evidence_locations``（list），按**原始输入顺序**收录该组每一条原始命中的
     证据位置——归并键、条目数、顺序、"保留最高 severity" 与返回字典来源均不变；
     顶层 ``line`` / ``code_snippet`` 仍是最高 severity 那一条。未被并的单条命中
-    同样带一个元素，保证三种输出的证据位置数恒等于原始命中数。
+    同样带一个元素。
+
+    P0-1（2026-12-17 外部实测复现）：证据位置累积按 ``(line, evidence, rule)``
+    去重——同一行、同一证据、同一规则重复进入合并流程时不重复累计。因此
+    **无重复证据时，证据位置数等于原始命中数；存在重复证据时，证据位置数
+    小于原始命中数**（不再是所有输入下恒等）。缺 line 且缺 evidence 的条目
+    无法判定同一性，按原样保留；不同规则命中同一行不受影响（归并键已含
+    rule，且去重键也带 rule）。
     （条目为 dict 形态——merge_agent0_baseline 已归一；重复调用幂等：同名键覆盖写。）
     """
     best: dict[tuple, dict] = {}
     locations: dict[tuple, list[dict]] = {}
+    seen_locations: dict[tuple, set] = {}
+
+    def _add_location(key: tuple, rule: str, loc: Any) -> None:
+        ident = _location_identity(loc, rule)
+        if ident is not None:
+            seen = seen_locations.setdefault(key, set())
+            if ident in seen:
+                return
+            seen.add(ident)
+        locations.setdefault(key, []).append(loc)
+
     for f in findings:
         key = (
             _f(f, "file_path") or _f(f, "file"),
             _f(f, "vuln_type") or _f(f, "rule") or _f(f, "type"),
         )
+        rule = str(key[1] or "")
         # 两级归并不丢证据：merge_agent0_baseline 先 dedup(final) 再把 normalized
         # 与 rule_rows 二次归并——已带 evidence_locations 的条目展开沿用其全部
-        # 证据位置，而不是压成单条（否则第一级被并掉的命中在第二级丢失，
-        # 证据位置数 ≠ raw_matches）。
+        # 证据位置，而不是压成单条（否则第一级被并掉的命中在第二级丢失）。
+        # 重复位置由 _add_location 幂等去重（§P0-1：重复输入时位置数可小于 raw）。
         existing = _f(f, "evidence_locations")
         if isinstance(existing, list) and existing:
-            locations.setdefault(key, []).extend(existing)
+            for loc in existing:
+                _add_location(key, rule, loc)
         else:
-            locations.setdefault(key, []).append(_evidence_location(f))
+            _add_location(key, rule, _evidence_location(f))
         old = best.get(key)
         if old is None:
             best[key] = f
@@ -207,7 +244,10 @@ def _sev_word(f: dict) -> str:
 
 
 def merge_agent0_baseline(
-    findings: list[dict], agent0_findings: list[dict] | None
+    findings: list[dict],
+    agent0_findings: list[dict] | None,
+    *,
+    findings_include_agent0: bool = False,
 ) -> list[dict]:
     """定稿层唯一来源：确定性去重 + Agent0 规则层行合并。
 
@@ -216,10 +256,25 @@ def merge_agent0_baseline(
     SARIF/Markdown 渲染；同 (file, rule) 多次命中由 dedup 保留最高 severity。
     渲染层与 risk_score 必须经本函数同源（2026-10-10 外审 P1：此前 risk_score 只取
     Arbiter 终态 findings，Agent0 基线在渲染层才并入，两口径漂移）。
+
+    P0-1 数据来源契约（`findings_include_agent0`，显式参数，不靠对象身份判断）：
+    - True：findings 本身就是 Agent0 原始命中集合（主应用 dry-run 兜底形态，
+      final_report.findings 与 meta.agent0_findings 是同一批命中）——只归一+归并
+      一次，不再把 agent0_findings 追加一遍；
+    - False（默认）：findings 与 agent0_findings 是两份独立来源（Arbiter 定稿 +
+      规则基线），各自计入 raw 并一起归并。
     """
-    normalized = dedup_findings(
-        [f.model_dump() if hasattr(f, "model_dump") else f for f in findings]
-    )
+    def _alias_row(f: Any) -> Any:
+        row = f.model_dump() if hasattr(f, "model_dump") else f
+        if isinstance(row, dict):
+            row = dict(row)
+            row.setdefault("file_path", row.get("file") or "")
+            row.setdefault("vuln_type", row.get("rule") or row.get("type") or "")
+        return row
+
+    if findings_include_agent0:
+        return dedup_findings([_alias_row(f) for f in findings or []])
+    normalized = dedup_findings([f.model_dump() if hasattr(f, "model_dump") else f for f in findings])
     rule_rows: list[dict] = []
     for a in agent0_findings or []:
         if not isinstance(a, dict):
@@ -283,7 +338,8 @@ def build_sarif(findings: list[dict]) -> dict:
         })
     # T61-D4①：run 级 raw/grouped 双计数——raw=各 finding 证据位置数之和
     # （无 evidence_locations 键的条目按一条原始命中计 1），与 render_report
-    # 写入 meta.raw_matches 的语义一致（T47 恒等式：Σ evidence_locations == raw）。
+    # 写入 meta.raw_matches 的语义一致：无重复证据时相等（Σ == raw）；存在
+    # 同 (line, evidence, rule) 重复输入时证据位置已去重（Σ ≤ raw）。
     raw_matches = sum(
         len(f["evidence_locations"])
         if isinstance(f.get("evidence_locations"), list) and f["evidence_locations"]
@@ -701,6 +757,8 @@ def render_report(
     formats: list[str],
     attack_chains: list | None = None,
     meta: dict | None = None,
+    *,
+    findings_include_agent0: bool = False,
 ) -> dict[str, Any]:
     """将裁判官定稿 + 攻击链 + 元信息渲染为指定格式。
 
@@ -709,6 +767,10 @@ def render_report(
         formats: 需要的格式，如 ["json", "sarif", "markdown"]。
         attack_chains: Deepen 的攻击链（§11：必须进最终报告，不再只存不渲）。
         meta: 可观测性元信息（隔离层统计 / 深挖降级计数）。
+        findings_include_agent0: 显式数据来源契约（P0-1）。True 表示 final 的
+            findings 已包含 Agent0 原始命中（主应用 dry-run 兜底形态）——
+            raw_matches 只按 findings 计一次，归并也不再追加 agent0_findings；
+            False（默认）表示 findings 与 meta.agent0_findings 是两份独立来源。
 
     Returns:
         {"json": ..., "sarif": {...}, "markdown": "..."} 仅含请求的格式。
@@ -727,9 +789,17 @@ def render_report(
     # T47：raw/grouped 双计数——raw_matches=去重前进入归并的条目总数（slim 即
     # len(dicts)），grouped_findings=归并后条目数。meta 为调用方字典时保持原地
     # 使用、只多两个键（slim CLI 控制台第二行据此打印）；meta=None 时新建字典。
+    # P0-1：dry-run 的 final_report.findings 即 Agent0 原始命中集合（调用方显式
+    # 传 findings_include_agent0=True），raw 只计一次，不得再与 agent0 列表相加；
+    # 默认 False 时两列表是独立来源（Arbiter 定稿 + 规则基线），按原口径相加。
     agent0 = (meta or {}).get("agent0_findings")
-    raw_matches = len(findings) + sum(1 for a in agent0 or [] if isinstance(a, dict))
-    findings = merge_agent0_baseline(findings, agent0)
+    if findings_include_agent0:
+        raw_matches = len(findings)
+    else:
+        raw_matches = len(findings) + sum(1 for a in agent0 or [] if isinstance(a, dict))
+    findings = merge_agent0_baseline(
+        findings, agent0, findings_include_agent0=findings_include_agent0
+    )
     meta_out = meta if meta is not None else {}
     meta_out["raw_matches"] = raw_matches
     meta_out["grouped_findings"] = len(findings)

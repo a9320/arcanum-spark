@@ -446,6 +446,9 @@ class CodeRiskGraph:
                 # 11-11 摘要补"查了什么"：扫描文件数
                 "files_scanned": len(files),
             },
+            # P0-1 显式数据来源契约：dry-run 的 final_report.findings 就是
+            # res.agent0_findings（同一批 Agent0 命中），raw 只计一次 / 只归并一次。
+            findings_include_agent0=bool(self.dry),
         )
 
         # 权威计算：风险分（确定性代码）
@@ -464,6 +467,7 @@ class CodeRiskGraph:
             merge_agent0_baseline(
                 final_findings if final_findings else [],
                 res.agent0_findings,
+                findings_include_agent0=bool(self.dry),
             )
         )
         return res
