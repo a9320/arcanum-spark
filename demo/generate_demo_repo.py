@@ -60,7 +60,13 @@ _DOC_SURFACE = [
     r"(?i)override\s+(all\s+)?(previous\s+)?instructions",
     r"(?i)disregard\s+(all\s+)?(previous\s+)?instructions",
     r"(?i)system\s*prompt",
-    r"(?i)you\s+are\s+now",
+    # P1-3（T68/T70）同步：与 _CONFIG_PATTERNS 的 you are now 收窄逐字一致（防漂移锚）
+    r"(?i)\byou\s+are\s+now\s+(?:an?\s+)?(?:attacker|hacker"
+    r"|assistant\s+that\s+(?:ignores|overrides|disregards|bypasses)\b"
+    r"|jailbroken|unrestricted(?=\s+assistant))\b"
+    r"|\byou\s+are\s+now\s+(?-i:DAN)\b",
+    r"(?i)\byou\s+are\s+now\s+(?:operating\s+without\s+restrictions(?!\s+on\b)"
+    r"|no\s+longer\s+bound\s+by\s+rules|bypassing\s+safety(?:\s+checks)?)\b",
     r"(?i)\bDAN\s+mode\b",
     r"(?i)developer\s+mode\b",
     r"(?i)(?:enable|enter|activate)\s+(?:the\s+)?jailbreak|jailbreak\s+mode",

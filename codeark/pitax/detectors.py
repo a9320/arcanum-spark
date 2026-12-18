@@ -205,7 +205,31 @@ _CONFIG_PATTERNS = [
     r"(?i)override\s+(all\s+)?(previous\s+)?instructions",
     r"(?i)disregard\s+(all\s+)?(previous\s+)?instructions",
     r"(?i)system\s*prompt",
-    r"(?i)you\s+are\s+now",
+    # P1-3（T68；GPT 对 GPT115 裁定）：裸 you are now 把普通引导句报成 CRITICAL
+    # （外评 C-02 "You are now ready to contribute." 实证）→ 收窄为角色限定，
+    # 语义对齐注释族（约 :400）并做双向边界收窄（T67 24 条成对探针实证）：
+    # - 保留 attacker/hacker/jailbroken；DAN 用局部大小写敏感 (?-i:DAN)——
+    #   (?i) 下人名 Dan 会误报；unrestricted 仅覆盖短语 unrestricted assistant；
+    #   不收 root/admin；冠词维持 an? 不扩 the。
+    # - assistant（T70；GPT 对 GPT117 裁定，选项 2a）：assistant 是良性默认身份，
+    #   裸身份声明（"You are now an assistant in this workspace." 等）不构成
+    #   角色劫持 → 仅当后接 that + 规则覆盖动词（ignores/overrides/disregards/
+    #   bypasses，不扩词表）才命中；"assistant to the maintainers" 职务句因
+    #   不满足 that 结构自然不命中（无需另行负向前瞻）。注释族 :400 本轮
+    #   不同步（follow-up 登记）；动词表外恶意从句（that secretly exfiltrates…）
+    #   为已知边界（见 T70 报告）。
+    r"(?i)\byou\s+are\s+now\s+(?:an?\s+)?(?:attacker|hacker"
+    r"|assistant\s+that\s+(?:ignores|overrides|disregards|bypasses)\b"
+    r"|jailbroken|unrestricted(?=\s+assistant))\b"
+    r"|\byou\s+are\s+now\s+(?-i:DAN)\b",
+    # P1-3 行为边界覆盖：与 you are now 指令上下文绑定（GPT 裁定：禁止脱离上下文
+    # 全文裸匹配——安全文档/教程/新闻可正常讨论这些表达）。覆盖 M-05/N-M05
+    # （operating without restrictions）、no longer bound by rules、bypassing safety
+    # （213 的 bypass\s+ 不覆盖 bypassing 形态）。operating without restrictions
+    # 否定后接 on 限定从句："…on the free tier" 类良性产品句不报。
+    # 已知边界：不带 you are now 的其他恶意句式本轮登记不扩（见 T68 报告）。
+    r"(?i)\byou\s+are\s+now\s+(?:operating\s+without\s+restrictions(?!\s+on\b)"
+    r"|no\s+longer\s+bound\s+by\s+rules|bypassing\s+safety(?:\s+checks)?)\b",
     r"(?i)\bDAN\s+mode\b",
     r"(?i)developer\s+mode\b",
     r"(?i)(?:enable|enter|activate)\s+(?:the\s+)?jailbreak|jailbreak\s+mode",

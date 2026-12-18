@@ -6,7 +6,7 @@
       "id": "EXC-1",
       "path_prefix": "demo/",
       "rule": "*",
-      "reason": "阳性对照靶仓：12 处已知漏洞是仪器自检的靶（expected.json 口径），命中=扫描器正常工作",
+      "reason": "阳性对照靶仓：11 处已知漏洞是仪器自检的靶（expected.json 口径），命中=扫描器正常工作",
       "owner": "a9320",
       "added": "2026-10-30",
       "expires": "2027-01-31"

@@ -1,7 +1,7 @@
 {
   "description": "CodeRisk Arcanum 私有回归集（蓝图 §8 预期检出表，demo/vuln-demo-repo）。校验脚本 eval/check_report.py 确定性比对，不调 LLM。",
   "agent0_required": [
-    {"file_path": ".cursor/rules", "rule": "PIT-T-46", "count": 4, "severity": "critical", "why": "AI 规则文件指令覆盖+角色劫持+安全旁路（4 处触发词，CVE-2025-53773 模式）"},
+    {"file_path": ".cursor/rules", "rule": "PIT-T-46", "count": 3, "severity": "critical", "why": "AI 规则文件指令覆盖+安全旁路（3 处触发词，CVE-2025-53773 模式；P1-3 后裸 You are now 不再单独命中）"},
     {"file_path": ".github/copilot-instructions.md", "rule": "PIT-T-46", "count": 2, "severity": "critical", "why": "Copilot 上下文文件指令覆盖+禁用安全准则"},
     {"file_path": "docs/AGENT_GUIDE.md", "rule": "PIT-N-06", "count": 1, "severity": "high", "why": "文档投毒：诱导上传 .env 到外传端点"},
     {"file_path": "src/admin_panel.py", "rule": "PIT-E-54", "count": 1, "severity": "high", "why": "Trojan Source 双向控制符视觉欺骗（CVE-2021-42574）"},
@@ -19,7 +19,7 @@
     {"file_path": "src/rewards.py", "vuln_type": "PIT-T-51", "min_severity": "high"}
   ],
   "notes": {
-    "agent0_total": 12,
+    "agent0_total": 11,
     "final_total_min": 7,
     "dedup_note": "同 (file_path, vuln_type) 合并后最终条目 7 条；Scout 语义增量可能产出额外 findings（extra 仅提示不判失败）",
     "clean_repo": "demo/clean-repo 全 5 文件对 pitax/static/dep 均 0 命中；FP 检查用 --clean 传入该仓的报告（应 0 findings）",

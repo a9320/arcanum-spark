@@ -43,7 +43,7 @@ pytest_rc=$?
 if [ "$pytest_rc" -ne 0 ]; then tail -80 /tmp/verify_pytest.log; fi
 check $pytest_rc "All deterministic tests green (log: /tmp/verify_pytest.log)"
 
-step "3/5 Vulnerable-repo deterministic scan (dry-run, 12 expected hits)"
+step "3/5 Vulnerable-repo deterministic scan (dry-run, 11 expected hits)"
 "$PY" -m codeark.cli demo/vuln-demo-repo --dry --formats json --out reports/verify >/tmp/verify_scan.log 2>&1
 check $? "Demo scan done (reports/verify/report.json)"
 
