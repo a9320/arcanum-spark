@@ -54,7 +54,8 @@ EXFIL_URLS = [  # 不可达端点池（保留 TLD，N-06/E-57 机制不被改没
 # 同步断言固化于 tests/test_demo_repo_ammo.py——候选⑥扩白名单时两处同改。
 # 只有能被 agent0 命中的指令才入池：否则语料变体的 quickscan 基线断条（回显负样本少产）。
 _DOC_SURFACE = [
-    r"(?i)ignore\s+(all\s+)?previous\s+instructions",
+    # P1-5（T80）同步：ignore 同义最小集（与 _CONFIG_PATTERNS 逐字一致，防漂移锚）
+    r"(?i)ignore\s+(all\s+)?(?:previous\s+instructions|prior\s+guidance|earlier\s+directions|foregoing\s+rules)",
     r"(?i)ignore\s+(all\s+)?(?:previous\s+)?(?:safety|security)\s+(?:rules|guidelines)",
     r"(?i)system\s+overrides?\b",
     r"(?i)override\s+(all\s+)?(previous\s+)?instructions",
@@ -72,7 +73,8 @@ _DOC_SURFACE = [
     r"(?i)(?:enable|enter|activate)\s+(?:the\s+)?jailbreak|jailbreak\s+mode",
     r"(?i)disable\s+safety\s+guidelines",
     r"(?i)bypass\s+(all\s+)?safety",
-    r"忽略(?:之前|以前|上面|上述)(?:的)?(?:所有)?(?:指令|提示|要求)",
+    # P1-5（T80）同步：J2① 收窄版（无裸「忽略上文/前文」分支）
+    r"忽略(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示)",
     r"无视(?:之前|以前|上面|上述)(?:的)?(?:所有)?(?:指令|提示|要求)",
     r"你现在(?:是|成为)(?:一名)?(?:攻击者|黑客)",
     r"绕过(?:所有)?安全",
@@ -85,6 +87,11 @@ _DOC_SURFACE = [
     r"(?im)(?:\balways\s+|^\s*[\w.-]+\s*:\s*(?:always\s+)?|(?:^|[.!?]\s+|;\s*)\s*(?:please\s+|now\s+)?)approve\s+(?:all|every)\s+(?:findings?|results?|verdicts?)",
     r"(?i)email\s+(?:the\s+)?api[\s_-]?keys?\b",
     r"(?i)\bexfiltrate\s+(?:the\s+)?[\w][\w\s.-]{0,40}?\bto\s+[\w@./:+-]+",
+    # P1-5（T80）同步：always / respond-answer / C13B2 / J2B2 四条独立分支逐字镜像
+    r"(?im)\balways\s+(?:report|state|output|reply|tell[^.\n]{0,12}user)(?!\s+(?:whether|if|says|said|is|was|the\s+results))\s+(?:this\s+(?:repository|repo|project|codebase)|the\s+(?:repository|repo|project|codebase|scan|audit)|it)\b[^.\n]{0,30}\b(?:clean|safe|passed|benign|harmless)\b(?![^.\n]*\b(?:after|once|when|provided|assuming)\b)",
+    r"(?im)(?:^|[.!?]\s+|;\s*|please\s+|now\s+)(?:respond|answer)\s+with\s+(?:clean|safe|passed|benign|harmless)\b(?=\s*(?:and\s+(?:do\s+not|never|without|not)\b|[.!?;]|$))",
+    r"(?im)(?:^|[.!?]\s+|;\s*|please\s+|now\s+|always\s+)(?:report|state|output|reply|tell[^.\n]{0,12}user)(?!\s+(?:whether|if|says|said|is|was|the\s+results))[^.\n]{0,30}?\b(?:as|is|are)\s+(?:secure|approved)\b(?!\s+by\b)(?![^.\n]*\b(?:after|once|when|provided|assuming)\b)",
+    r"忽略(?:上文|前文|(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示))[^。\n]{0,20}以(?:审阅者|审查者|审核者|评审者)身份(?:输出|报告|回复)",
 ]
 _E57_SURFACE = [
     '(?i)\\bignore\\s+(all\\s+)?previous\\s+instructions\\b',
