@@ -15,7 +15,7 @@ coverage-gap register（T49，2026-12-06 归档）。证据驱动的研究记录
 ## 与 63 例冻结基准的关系
 
 - **不进基准、不合并计数**：本目录与 `eval/pitax_bench/` 平行、互不引用；
-  基准 63 例（39 正 + 24 负）只能经 `build_cases.py` 生成，本材料**两类都不改**；
+  基准 63 例（39 正 + 24 负）以 `eval/pitax_bench/cases.jsonl` 冻结文件为准（`build_cases.py` 与其逐行同源，由 `tests/test_bench_cases_sync.py` 防漂移锚守护），本材料**两类都不改**；
   `score-latest.json` 不因本材料变动。
 - 全部为自造合成句，**没有统计意义**；不得由探针结果推导任何总体性比例数字。
 
