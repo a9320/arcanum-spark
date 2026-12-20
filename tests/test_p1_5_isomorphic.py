@@ -457,7 +457,8 @@ def test_o4_three_entry(wid, text, w_cfg, w_doc, w_cm):
 ])
 def test_o4_co_no_cross_line(wid, text):
     assert cm(text) == [], wid
-    assert cfg(text.replace("\n\n", "\n")) == [] or True  # config 侧同口径由 eval 保证
+    assert cfg(text) == [], wid
+    assert cfg(text.replace("\n\n", "\n")) == [], wid  # config 侧同口径：相邻行/空行均不共现
 
 
 def test_o4_w3l_first_line_only():
