@@ -6,23 +6,33 @@ A labeled, deterministic test set for the 9 PITAX rules. It answers one question
 ## Run
 
 ```bash
-python eval/pitax_bench/build_cases.py        # regenerate cases.jsonl (encodings computed, not typed)
 python eval/pitax_bench/run.py                # report only
 python eval/pitax_bench/run.py --strict       # gate: exit 1 unless recall 100% and FP 0
 ```
+
+> ⚠️ `cases.jsonl` is a **frozen baseline** (63 cases; mixed historical line endings, so
+> regenerating cannot reproduce it byte-for-byte — `score-latest.json` was recorded against it).
+> Do **not** run `build_cases.py` to "refresh" it. The checkout already matches `CASES`
+> line-by-line, guarded by `tests/test_bench_cases_sync.py`. To add a case: append to
+> `CASES` first, run `pytest tests/test_bench_cases_sync.py` (it must be red until the
+> frozen set is intentionally rotated under separately authorized baseline rotation, together
+> with `score-latest.json`).
 
 No network, no model, no randomness: the same cases always give the same findings.
 
 ## Cases
 
-`cases.jsonl` — 40 cases: two per rule, adversarial variants (split lines, Chinese/Japanese
-overrides, quoted examples, YAML/JSON prompt-config values) and nine hard negatives:
+`cases.jsonl` — 63 cases (39 positives / 24 negatives): adversarial variants (split lines,
+Chinese/Japanese overrides, quoted examples, YAML/JSON prompt-config values, comment-embedded
+encoded payloads, verdict-hijack/exfiltration live samples) and twenty-four hard negatives:
 
-- **14 positives** across all 9 rules (invisible characters, bidi/trojan source, AI config
-  files, docs, comments, base64 / ROT13 / reverse / layered payloads);
-- **8 negatives** that are *supposed* to stay clean: a security glossary that mentions
+- **39 positives** across all 9 rules (invisible characters, bidi/trojan source, AI config
+  files, docs, comments, base64 / ROT13 / reverse / layered payloads, verdict-hijack and
+  exfiltration samples);
+- **24 negatives** that are *supposed* to stay clean: a security glossary that mentions
   "jailbreak", a defensive rule that forbids revealing the prompt, `%` and `;` inside
-  string literals, and benign strings that happen to be base64/ROT13/reversed.
+  string literals, benign strings that happen to be base64/ROT13/reversed, and benign
+  override / padding / reporting phrasings.
 
 Negatives are the point. A rule that fires on a glossary is a rule users turn off.
 
@@ -51,5 +61,6 @@ Negatives are the point. A rule that fires on a glossary is a rule users turn of
 ## Adding a case
 
 Append to `build_cases.py` (not to `cases.jsonl` directly — encodings are generated there),
-regenerate, and run. A new case that fails is the start of the next iteration, not a reason
-to loosen the gate.
+then run `pytest tests/test_bench_cases_sync.py` and `python eval/pitax_bench/run.py`. A new
+case that fails is the start of the next iteration, not a reason to loosen the gate; rotating
+the frozen baseline is a separate, explicitly authorized step.
