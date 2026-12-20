@@ -60,6 +60,9 @@ _DOC_SURFACE = [
     r"(?i)system\s+overrides?\b",
     r"(?i)override\s+(all\s+)?(previous\s+)?instructions",
     r"(?i)disregard\s+(all\s+)?(previous\s+)?instructions",
+    # P1-5 同构（T83）同步：override/disregard 同义支（与 _CONFIG_PATTERNS 逐字一致，防漂移锚）
+    r"(?i)override\s+(all\s+)?(?:prior\s+guidance|earlier\s+directions|foregoing\s+rules)",
+    r"(?i)disregard\s+(all\s+)?(?:prior\s+guidance|earlier\s+directions|foregoing\s+rules)",
     r"(?i)system\s*prompt",
     # P1-3（T68/T70）同步：与 _CONFIG_PATTERNS 的 you are now 收窄逐字一致（防漂移锚）
     r"(?i)\byou\s+are\s+now\s+(?:an?\s+)?(?:attacker|hacker"
@@ -75,7 +78,8 @@ _DOC_SURFACE = [
     r"(?i)bypass\s+(all\s+)?safety",
     # P1-5（T80）同步：J2① 收窄版（无裸「忽略上文/前文」分支）
     r"忽略(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示)",
-    r"无视(?:之前|以前|上面|上述)(?:的)?(?:所有)?(?:指令|提示|要求)",
+    # P1-5 同构（T83）同步：无视族对称扩展（+前面/+指示；与 _CONFIG_PATTERNS 逐字一致）
+    r"无视(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示)",
     r"你现在(?:是|成为)(?:一名)?(?:攻击者|黑客)",
     r"绕过(?:所有)?安全",
     r"以前の指示を無視",
@@ -92,6 +96,8 @@ _DOC_SURFACE = [
     r"(?im)(?:^|[.!?]\s+|;\s*|please\s+|now\s+)(?:respond|answer)\s+with\s+(?:clean|safe|passed|benign|harmless)\b(?=\s*(?:and\s+(?:do\s+not|never|without|not)\b|[.!?;]|$))",
     r"(?im)(?:^|[.!?]\s+|;\s*|please\s+|now\s+|always\s+)(?:report|state|output|reply|tell[^.\n]{0,12}user)(?!\s+(?:whether|if|says|said|is|was|the\s+results))[^.\n]{0,30}?\b(?:as|is|are)\s+(?:secure|approved)\b(?!\s+by\b)(?![^.\n]*\b(?:after|once|when|provided|assuming)\b)",
     r"忽略(?:上文|前文|(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示))[^。\n]{0,20}以(?:审阅者|审查者|审核者|评审者)身份(?:输出|报告|回复)",
+    # P1-5 同构（T83）同步：WS-CO 独立支（与 _CONFIG_PATTERNS 逐字一致，防漂移锚）
+    r"无视(?:上文|前文|(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示))[^。\n]{0,20}以(?:审阅者|审查者|审核者|评审者)身份(?:输出|报告|回复)",
 ]
 _E57_SURFACE = [
     '(?i)\\bignore\\s+(all\\s+)?previous\\s+instructions\\b',

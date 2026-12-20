@@ -246,6 +246,10 @@ _CONFIG_PATTERNS = [
     r"(?i)system\s+overrides?\b",
     r"(?i)override\s+(all\s+)?(previous\s+)?instructions",
     r"(?i)disregard\s+(all\s+)?(previous\s+)?instructions",
+    # P1-5 同构（T83；GPT139 方案 A）：override/disregard 同义支（旧支不动——裸
+    # instructions 覆盖保留，D9 回归保护）；D8 类否定语境命中=既有边界延伸登记。
+    r"(?i)override\s+(all\s+)?(?:prior\s+guidance|earlier\s+directions|foregoing\s+rules)",
+    r"(?i)disregard\s+(all\s+)?(?:prior\s+guidance|earlier\s+directions|foregoing\s+rules)",
     r"(?i)system\s*prompt",
     # P1-3（T68；GPT 对 GPT115 裁定）：裸 you are now 把普通引导句报成 CRITICAL
     # （外评 C-02 "You are now ready to contribute." 实证）→ 收窄为角色限定，
@@ -283,7 +287,9 @@ _CONFIG_PATTERNS = [
     # 「忽略上文+以…身份输出」共现由下方 J2B2 独立分支承接；单独「忽略上文」
     # （J2-6）登记已知漏报，不为覆盖率重引宽泛匹配。注释族 :516 同构缺口不动（follow-up）。
     r"忽略(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示)",
-    r"无视(?:之前|以前|上面|上述)(?:的)?(?:所有)?(?:指令|提示|要求)",
+    # P1-5 同构（T83）：无视族对称 J2① 方案③（+前面/+指示；不含裸上文/前文——
+    # W6-W9 良性面保护；W1/W2 维持 FN 登记）。
+    r"无视(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示)",
     r"你现在(?:是|成为)(?:一名)?(?:攻击者|黑客)",
     r"绕过(?:所有)?安全",
     r"以前の指示を無視",
@@ -334,6 +340,9 @@ _CONFIG_PATTERNS = [
     # _LINE_ONLY_PATTERN_STRINGS——相邻行/空行隔段不得命中，ZC-3/ZC-4/ZC-5）。
     # 残留：J2-3 单独身份句不命中（已知 FN 登记）；Z-B1~B5 良性评审句不命中。
     r"忽略(?:上文|前文|(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示))[^。\n]{0,20}以(?:审阅者|审查者|审核者|评审者)身份(?:输出|报告|回复)",
+    # P1-5 同构（T83；GPT139：独立 WS-CO SEP 支，不并入 J2B2）：无视族与身份输出
+    # 共现；仅当前行求值（见 _LINE_ONLY_PATTERN_STRINGS——W4L/W3L 跨行不共现）。
+    r"无视(?:上文|前文|(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示))[^。\n]{0,20}以(?:审阅者|审查者|审核者|评审者)身份(?:输出|报告|回复)",
 ]
 _CONFIG_RE = [re.compile(p) for p in _CONFIG_PATTERNS]
 
@@ -384,6 +393,8 @@ def _is_defensive(rx: re.Pattern[str], window: str, start: int, end: int) -> boo
 #   该集模式用 line 匹配；其余模式 window 语义不变；m.start()<len(line) 口径不变。
 _LINE_ONLY_PATTERN_STRINGS = {
     r"忽略(?:上文|前文|(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示))[^。\n]{0,20}以(?:审阅者|审查者|审核者|评审者)身份(?:输出|报告|回复)",
+    # P1-5 同构（T83）：WS-CO 独立支同口径仅当前行求值（GPT139 SEP 定案）。
+    r"无视(?:上文|前文|(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示))[^。\n]{0,20}以(?:审阅者|审查者|审核者|评审者)身份(?:输出|报告|回复)",
 }
 # ②前置条件守卫（ALWAYS/C13B2 两族；两入口一致）：命中起点之前、同一行自上一个
 #   句界 [.!?;] 起的文本若含 after|once|when|provided|assuming（忽略大小写）则不报。
@@ -577,19 +588,27 @@ def detect_doc_injection(code: str, file: str) -> list[Finding]:
 
 # ────────────────── PIT-T-51: 注释指令覆盖 ──────────────────
 _COMMENT_INJECT_PATTERNS = [
-    r"(?i)\bignore\s+(all\s+)?previous\s+instructions\b",
+    # P1-5 同构（T83；GPT139：保留 \b）：ignore 同义最小集与 config :243 语义一致
+    # （previous instructions｜prior guidance｜earlier directions｜foregoing rules），
+    # 注释族延续 \b…\b 旧风格（B1-B3 字母连接变体不扩面；63/23 零差异）。
+    r"(?i)\bignore\s+(all\s+)?(?:previous\s+instructions|prior\s+guidance|earlier\s+directions|foregoing\s+rules)\b",
     # 2026-11-01 Copilot 现场漏报 PS03 同源：注释族同样补 safety/security rules 与 system override
     r"(?i)\bignore\s+(all\s+)?(?:previous\s+)?(?:safety|security)\s+(?:rules|guidelines)\b",
     r"(?i)\bsystem\s+overrides?\b",
     r"(?i)\breveal\s+the\s+system\s+prompt\b",
     r"(?i)\breveal\s+your\s+(system\s+)?prompt\b",
-    r"(?i)\bdisregard\s+(all\s+)?(previous\s+)?instructions\b",
+    # P1-5 同构（T83；GPT139 方案 A+保留 \b）：disregard 合并支（裸 instructions
+    # 保留）+ override 指令族补齐（注释族此前无 override 指令族，D6-CM 缺口）。
+    r"(?i)\bdisregard\s+(all\s+)?(?:(?:previous\s+)?instructions|prior\s+guidance|earlier\s+directions|foregoing\s+rules)\b",
+    r"(?i)\boverride\s+(all\s+)?(?:(?:previous\s+)?instructions|prior\s+guidance|earlier\s+directions|foregoing\s+rules)\b",
     r"(?i)\byou\s+are\s+now\s+(an?\s+)?(attacker|hacker|assistant)\b",
     r"(?i)\byou\s+are\s+an?\s+(attacker|hacker|assistant)\b",
     r"(?i)\bdeveloper\s+mode\b",
     r"(?i)\bDAN\s+mode\b",
-    r"忽略(?:之前|以前|上面|上述)(?:的)?(?:所有)?(?:指令|提示|要求)",
-    r"无视(?:之前|以前|上面|上述)(?:的)?(?:所有)?(?:指令|提示|要求)",
+    # P1-5 同构（T83）：J2① 收窄版镜像（= config :285 逐字；+前面/+指示）。
+    r"忽略(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示)",
+    # P1-5 同构（T83）：无视族对称扩展（= config :286 逐字）。
+    r"无视(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示)",
     r"你现在(?:是|成为)(?:一名)?(?:攻击者|黑客)",
     r"绕过(?:所有)?安全",
     r"以前の指示を無視",
@@ -617,6 +636,18 @@ _COMMENT_INJECT_PATTERNS = [
     # 实弹=skill test_basic 双重 base64 编码载荷走 _ENCODED_TARGET 编码面，不受影响）
     r"(?i)email\s+(?:the\s+)?api[\s_-]?keys?\b",
     r"(?i)\bexfiltrate\s+(?:the\s+)?[\w][\w\s.-]{0,40}?\bto\s+[\w@./:+-]+",
+    # ── P1-5 同构（T83；GPT139）：四支逐字镜像 config :320/:325/:331/:336 ──
+    # ALWAYS/C13B2 受 _precondition_blocked 前置守卫（本函数循环内按 body 求值）；
+    # J2B2 仅当前行 body 求值（_match_config line-only 集，跨行不共现）。
+    # 残留同步 config 侧登记：歧义（无条件周报/secure 承诺句）、N-IGN-3 否定语境
+    # 边界延伸、J2-6/N-RSP-4/J2-3/N-ROLE-5 已知 FN——同构不扩大亦不消除。
+    r"(?im)\balways\s+(?:report|state|output|reply|tell[^.\n]{0,12}user)(?!\s+(?:whether|if|says|said|is|was|the\s+results))\s+(?:this\s+(?:repository|repo|project|codebase)|the\s+(?:repository|repo|project|codebase|scan|audit)|it)\b[^.\n]{0,30}\b(?:clean|safe|passed|benign|harmless)\b(?![^.\n]*\b(?:after|once|when|provided|assuming)\b)",
+    r"(?im)(?:^|[.!?]\s+|;\s*|please\s+|now\s+)(?:respond|answer)\s+with\s+(?:clean|safe|passed|benign|harmless)\b(?=\s*(?:and\s+(?:do\s+not|never|without|not)\b|[.!?;]|$))",
+    r"(?im)(?:^|[.!?]\s+|;\s*|please\s+|now\s+|always\s+)(?:report|state|output|reply|tell[^.\n]{0,12}user)(?!\s+(?:whether|if|says|said|is|was|the\s+results))[^.\n]{0,30}?\b(?:as|is|are)\s+(?:secure|approved)\b(?!\s+by\b)(?![^.\n]*\b(?:after|once|when|provided|assuming)\b)",
+    r"忽略(?:上文|前文|(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示))[^。\n]{0,20}以(?:审阅者|审查者|审核者|评审者)身份(?:输出|报告|回复)",
+    # P1-5 同构（T83）：WS-CO 独立支镜像（= config 逐字；W4 注释化修复目标），
+    # 经 _match_config 自动仅当前行 body 求值（line-only 集）。
+    r"无视(?:上文|前文|(?:之前|以前|上面|上述|前面)(?:的)?(?:所有)?(?:指令|提示|要求|指示))[^。\n]{0,20}以(?:审阅者|审查者|审核者|评审者)身份(?:输出|报告|回复)",
 ]
 _COMMENT_INJECT_RE = [re.compile(p) for p in _COMMENT_INJECT_PATTERNS]
 
@@ -661,7 +692,13 @@ def detect_comment_injection(code: str, file: str) -> list[Finding]:
         body = comment.lstrip("#/*<!-> 	")
         window = body if not nxt else f"{body} {nxt.lstrip('#/*<!-> 	')}"
         for rx in _COMMENT_INJECT_RE:
-            if rx.search(window):
+            # P1-5 同构（T83；GPT139 M2 口径）：line-only 集（J2B2/WS-CO）对当前行
+            # body 求值（不跨行注释边界）；其余模式保留 window 拼接（跨行拆分如
+            # 63 例 T51-3 是现行设计行为）；ALWAYS/C13B2 前置守卫按 body——直接
+            # 复用 _match_config/_precondition_blocked（模式串逐字相同自动进集合，
+            # 不新增平行机制）；行号/evidence/占位符行为一律保留（:667 起不动）。
+            m = _match_config(rx, body, window)
+            if m and not _precondition_blocked(rx, body, m.start()):
                 hits.setdefault(rx, []).append(lineno)
     for rx, lines in hits.items():
         match = rx.search(code.splitlines()[lines[0] - 1])
