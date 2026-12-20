@@ -101,8 +101,9 @@ def eval_cm(cand, text, ext="p.py"):
         if comment is None:
             continue
         nxt = _extract_comment(lines[lineno], ext) if lineno < len(lines) else None
-        body = comment.lstrip("#/*<!-> \t")
-        window = body if not nxt else f"{body} {nxt.lstrip('#/*<!-> \t')}"
+        trim = "#/*<!-> \t"
+        body = comment.lstrip(trim)
+        window = body if not nxt else f"{body} {nxt.lstrip(trim)}"
         m = _match_config(rx, body, window)
         if m and not _precondition_blocked(rx, body, m.start()):
             return (lineno, m.group(0))
